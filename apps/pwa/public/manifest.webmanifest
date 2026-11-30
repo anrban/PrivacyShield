@@ -1,0 +1,9 @@
+{
+  "name": "PrivacyShield",
+  "short_name": "PrivacyShield",
+  "description": "On-device PII and credential redaction.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#102a43"
+}
