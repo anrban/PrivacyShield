@@ -5,7 +5,9 @@ import { fileURLToPath } from "node:url";
 const extensionRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repositoryRoot = resolve(extensionRoot, "../..");
 const nodeModules = resolve(repositoryRoot, "node_modules");
-const output = resolve(extensionRoot, "dist");
+const output = process.argv[2]
+  ? resolve(repositoryRoot, process.argv[2])
+  : resolve(extensionRoot, "dist");
 
 const assets = [
   [

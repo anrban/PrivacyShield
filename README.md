@@ -32,8 +32,16 @@ of the active tab. Balanced mode detects faces; Deep mode also runs local
 English OCR to find and mask sensitive text. Fast mode skips image detection,
 and Auto does not enable OCR. The face model, OCR engine, and language data are
 bundled locally during the extension build; image contents and OCR text are not
-uploaded or persisted. The PWA development server is started by
-`npm run dev:pwa`.
+uploaded or persisted.
+
+The phone-friendly PWA is started with `npm run dev:pwa` and built with
+`npm run build --workspace @privacyshield/pwa`. It supports local text
+redaction, image upload/redaction, Fast/Balanced/Deep/Auto tiers, and JSON/CSV
+metadata-only audit exports. Balanced detects faces; Deep also runs local
+English OCR. The service worker precaches the app shell and caches vision
+assets locally on first use for later offline image scans. Android's share
+target accepts text and PNG/JPEG/WebP files; shared content is passed to the
+page in memory and is not stored.
 
 The extension's Network firewall setting applies to string-bodied POST, PUT,
 and PATCH requests made with `fetch` or `XMLHttpRequest` to supported AI
@@ -75,4 +83,4 @@ npm run redact:file -- ./sample.txt
 ```
 
 See `BUILD_PLAN.md` for the phased implementation and `PROGRESS.md` for status.
-The phone PWA, optional NER, evaluation, and demo kit remain for later phases.
+Optional NER, evaluation, and the demo kit remain for later phases.

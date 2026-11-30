@@ -5,12 +5,18 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit -p tsconfig.json && vite build"
+    "build": "tsc --noEmit -p tsconfig.json && vite build && node ../extension/scripts/copy-vision-assets.mjs apps/pwa/dist",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@privacyshield/core": "*"
+    "@privacyshield/core": "*",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@vladmandic/human": "^3.3.6",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
+    "jsdom": "^25.0.1",
+    "vitest": "^2.1.8",
     "vite": "^6.0.7"
   }
 }
