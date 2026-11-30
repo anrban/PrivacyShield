@@ -35,6 +35,18 @@ bundled locally during the extension build; image contents and OCR text are not
 uploaded or persisted. The PWA development server is started by
 `npm run dev:pwa`.
 
+The extension's Network firewall setting applies to string-bodied POST, PUT,
+and PATCH requests made with `fetch` or `XMLHttpRequest` to supported AI
+destinations. Strict mode (the default) masks findings before sending; Warn
+notifies and allows the original request; Audit allows it and records metadata.
+Bodies over 64 KiB, unsupported body types, scan errors, and timeouts are
+allowed unchanged. The options page shows and exports the latest 200 metadata-
+only events; it does not store request URLs, bodies, or matched values.
+
+This is best-effort page API interception, not a browser-level network proxy.
+Binary/streaming requests and traffic sent through APIs outside the guarded
+`fetch`/XHR methods are not inspected, and a page can replace those methods.
+
 ## Core API
 
 The shared TypeScript core exports `scan(text, options)` and `redact(text,
@@ -63,4 +75,4 @@ npm run redact:file -- ./sample.txt
 ```
 
 See `BUILD_PLAN.md` for the phased implementation and `PROGRESS.md` for status.
-Network firewalling and the phone PWA remain for later phases.
+The phone PWA, optional NER, evaluation, and demo kit remain for later phases.

@@ -7,7 +7,7 @@
 - [x] Phase 2: Audit log + tiers + test harness
 - [x] Phase 3: Chrome extension MVP (localhost Chrome smoke test passed)
 - [x] Phase 4: Image redaction (faces + OCR + regions)
-- [ ] Phase 5: Network firewall layer + proof UI
+- [x] Phase 5: Network firewall layer + proof UI
 - [ ] Phase 6: PWA for phones
 - [ ] Phase 7: Optional NER + reversible tokens
 - [ ] Phase 8: Evaluation, benchmarks, performance tuning
@@ -47,6 +47,15 @@
 - Image files are limited to PNG/JPEG/WebP, 20 MB compressed, 40 MP decoded,
   and 20,000 pixels per dimension. Models, OCR data, and licenses are bundled
   into the extension build rather than fetched at runtime.
+- The Phase 5 network guard wraps page `fetch` and `XMLHttpRequest` calls for
+  supported destinations, scanning string POST/PUT/PATCH bodies up to 64 KiB.
+  Strict (default) masks findings before sending; Warn alerts but allows the
+  original; Audit allows and records metadata. The scanner fails open on
+  errors/timeouts, and unsupported or oversized bodies pass unchanged.
+- Network history is capped at 200 local records containing only site, method,
+  mode, outcome, duration, and entity counts. The options page provides a
+  dashboard, JSON export, and clear action; request URLs and bodies are never
+  stored.
 
 ## Known issues / TODO
 
@@ -58,6 +67,10 @@
   the synthetic OCR test made no external HTTP(S) requests. The screenshot
   button's capture path still needs a real toolbar-triggered browser check:
   headless Chrome's DevTools endpoint could not open the extension action.
+- The network guard passed localhost Chrome checks for strict masking,
+  warn/audit pass-through, XHR masking, and metadata-only persistence. It is
+  best-effort page API interception; streams, binary bodies, and page-overridden
+  `fetch`/XHR methods are not covered and may bypass inspection.
 - Live PWA checks require a browser.
 - Context-dependent identification documents can vary by issuer/region; the
   current patterns are conservative heuristics, not authoritative verification.
@@ -66,4 +79,5 @@
 
 ## Next step
 
-Begin Phase 5: add the network firewall layer and metadata-only proof UI.
+Begin Phase 6: build the phone-friendly PWA with local text/image workflows,
+offline assets, tier controls, audit export, and Android share-target support.

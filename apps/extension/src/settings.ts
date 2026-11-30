@@ -4,6 +4,8 @@ import type {
   ProcessingMode,
 } from "@privacyshield/core";
 
+import type { NetworkMode } from "./network-policy";
+
 export const ENTITY_TYPES: readonly EntityType[] = [
   "AADHAAR",
   "PAN",
@@ -35,6 +37,7 @@ export type ProtectionMode = "auto" | ProcessingMode;
 export interface PrivacyShieldSettings {
   sites: Record<SiteId, boolean>;
   mode: ProtectionMode;
+  networkMode: NetworkMode;
   maskStyle: MaskStyle;
   entities: Record<EntityType, boolean>;
   threshold: number;
@@ -64,6 +67,7 @@ export function defaultSettings(): PrivacyShieldSettings {
       localhost: true,
     },
     mode: "auto",
+    networkMode: "strict",
     maskStyle: "partial",
     entities: {
       ...(Object.fromEntries(
@@ -100,6 +104,12 @@ export function parseSettings(value: unknown): PrivacyShieldSettings {
     value.mode === "auto"
       ? value.mode
       : defaults.mode;
+  const networkMode =
+    value.networkMode === "strict" ||
+    value.networkMode === "warn" ||
+    value.networkMode === "audit"
+      ? value.networkMode
+      : defaults.networkMode;
   const maskStyle =
     value.maskStyle === "full" ||
     value.maskStyle === "partial" ||
@@ -114,7 +124,7 @@ export function parseSettings(value: unknown): PrivacyShieldSettings {
       ? value.threshold
       : defaults.threshold;
 
-  return { sites, mode, maskStyle, entities, threshold };
+  return { sites, mode, networkMode, maskStyle, entities, threshold };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

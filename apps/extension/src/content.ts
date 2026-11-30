@@ -22,6 +22,19 @@ import {
   setTextIntoInput,
   type TextInputElement,
 } from "./set-text";
+import {
+  inspectNetworkBody,
+  MAX_NETWORK_BODY_CHARS,
+  NETWORK_SCAN_TIMEOUT_MS,
+} from "./network-policy";
+import {
+  NETWORK_AUDIT_MESSAGE,
+  NETWORK_BRIDGE_CHANNEL,
+  type NetworkAuditEntry,
+  type NetworkInspectMessage,
+  type NetworkResultMessage,
+  type NetworkSkippedMessage,
+} from "./network-protocol";
 
 const site = siteForHost(location.hostname);
 if (site) {
@@ -57,6 +70,7 @@ function initializeContentProtection(site: SiteConfig): void {
   let scanner: ScanClient | undefined;
   let pasteTimer = 0;
   let processingPastes = false;
+  let pendingNetworkInspections = 0;
 
   const getScanner = (): ScanClient => {
     scanner ??= createScanClient();
@@ -107,9 +121,11 @@ function initializeContentProtection(site: SiteConfig): void {
       settings = await loadSettings();
       settingsReady = true;
       updateBadge();
+      sendNetworkConfig();
     } catch {
       settingsReady = false;
       updateBadge("Settings unavailable; message sending is paused.");
+      sendNetworkConfig();
     }
   };
 
@@ -122,7 +138,184 @@ function initializeContentProtection(site: SiteConfig): void {
     settings = parseSettings(change.newValue);
     settingsReady = true;
     updateBadge();
+    sendNetworkConfig();
   };
+
+  const sendNetworkConfig = (): void => {
+    window.postMessage(
+      {
+        channel: NETWORK_BRIDGE_CHANNEL,
+        type: "config",
+        enabled: settingsReady && settings.sites[site.id],
+      },
+      location.origin,
+    );
+  };
+
+  const addNetworkAuditEntry = (entry: NetworkAuditEntry): void => {
+    void chrome.runtime
+      .sendMessage({ type: NETWORK_AUDIT_MESSAGE, entry })
+      .then((response: unknown) => {
+        if (!isRecord(response) || response.saved !== true) {
+          ui.setStatus("Network activity could not be saved locally.");
+        }
+      })
+      .catch(() => {
+        ui.setStatus("Network activity could not be saved locally.");
+      });
+  };
+
+  const handleNetworkMessage = (event: MessageEvent<unknown>): void => {
+    if (event.source !== window || event.origin !== location.origin) return;
+    if (
+      !isRecord(event.data) ||
+      event.data.channel !== NETWORK_BRIDGE_CHANNEL
+    ) {
+      return;
+    }
+
+    if (event.data.type === "skipped" && isNetworkSkipped(event.data)) {
+      if (event.data.site !== site.id) return;
+      const entry = makeNetworkAuditEntry({
+        site: event.data.site,
+        method: event.data.method,
+        mode: settings.networkMode,
+        outcome: event.data.outcome,
+        summary: {},
+        durationMs: 0,
+      });
+      addNetworkAuditEntry(entry);
+      return;
+    }
+    if (event.data.type !== "inspect" || !isNetworkInspect(event.data)) return;
+    void inspectAndReply(event.data);
+  };
+
+  const inspectAndReply = async (
+    request: NetworkInspectMessage,
+  ): Promise<void> => {
+    if (
+      !settingsReady ||
+      !settings.sites[site.id] ||
+      request.site !== site.id ||
+      request.body.length > MAX_NETWORK_BODY_CHARS ||
+      pendingNetworkInspections >= 4
+    ) {
+      replyToNetworkRequest({
+        channel: NETWORK_BRIDGE_CHANNEL,
+        type: "result",
+        requestId: request.requestId,
+        outcome: "failed-open",
+        summary: {},
+        durationMs: 0,
+      });
+      addNetworkAuditEntry(
+        makeNetworkAuditEntry({
+          site: site.id,
+          method: request.method,
+          mode: settings.networkMode,
+          outcome: "failed-open",
+          summary: {},
+          durationMs: 0,
+        }),
+      );
+      return;
+    }
+
+    pendingNetworkInspections += 1;
+    const networkMode = settings.networkMode;
+    let response: NetworkResultMessage;
+    try {
+      const result = await inspectNetworkBody(
+        request.body,
+        networkMode,
+        settings.maskStyle,
+        {
+          threshold: settings.threshold,
+          enabledEntities: ENTITY_TYPES.filter(
+            (type) => settings.entities[type],
+          ),
+          includeIp: settings.entities.IP,
+        },
+        (text, options) =>
+          getScanner().scan(text, options, NETWORK_SCAN_TIMEOUT_MS),
+      );
+      response = {
+        channel: NETWORK_BRIDGE_CHANNEL,
+        type: "result",
+        requestId: request.requestId,
+        outcome: result.outcome,
+        ...(result.body === undefined ? {} : { body: result.body }),
+        summary: result.summary,
+        durationMs: result.durationMs,
+      };
+      addNetworkAuditEntry(
+        makeNetworkAuditEntry({
+          site: site.id,
+          method: request.method,
+          mode: networkMode,
+          outcome: result.outcome,
+          summary: result.summary,
+          durationMs: result.durationMs,
+        }),
+      );
+      if (result.outcome === "masked") {
+        addMaskedCount(
+          Object.values(result.summary).reduce(
+            (total, count) => total + (count ?? 0),
+            0,
+          ),
+        );
+        ui.setStatus("Sensitive data was masked in an outgoing request.");
+      } else if (result.outcome === "warned") {
+        ui.setStatus(
+          `Potential sensitive data in an outgoing request (${formatSummary(result.summary)}); allowed in Warn mode.`,
+        );
+      } else if (result.outcome === "failed-open") {
+        ui.setStatus("Network scan failed; the request was allowed unchanged.");
+      }
+    } catch {
+      response = {
+        channel: NETWORK_BRIDGE_CHANNEL,
+        type: "result",
+        requestId: request.requestId,
+        outcome: "failed-open",
+        summary: {},
+        durationMs: 0,
+      };
+      addNetworkAuditEntry(
+        makeNetworkAuditEntry({
+          site: request.site,
+          method: request.method,
+          mode: networkMode,
+          outcome: "failed-open",
+          summary: {},
+          durationMs: 0,
+        }),
+      );
+      ui.setStatus("Network scan failed; the request was allowed unchanged.");
+    } finally {
+      pendingNetworkInspections -= 1;
+    }
+    replyToNetworkRequest(response);
+  };
+
+  const replyToNetworkRequest = (message: NetworkResultMessage): void => {
+    window.postMessage(message, location.origin);
+  };
+
+  const makeNetworkAuditEntry = (
+    details: Omit<NetworkAuditEntry, "id" | "timestamp">,
+  ): NetworkAuditEntry => ({
+    id: crypto.randomUUID(),
+    timestamp: new Date().toISOString(),
+    ...details,
+  });
+
+  const formatSummary = (summary: Partial<Record<string, number>>): string =>
+    Object.entries(summary)
+      .map(([type, count]) => `${type} × ${count}`)
+      .join(", ");
 
   const ensureReady = (event: Event): boolean => {
     if (settingsReady) return true;
@@ -333,6 +526,7 @@ function initializeContentProtection(site: SiteConfig): void {
   document.addEventListener("keydown", handleKeydown, true);
   document.addEventListener("click", handleClick, true);
   document.addEventListener("paste", handlePaste, true);
+  window.addEventListener("message", handleNetworkMessage);
   chrome.storage.onChanged.addListener(readSettingsChange);
   void settingsLoad();
 
@@ -670,6 +864,48 @@ function initializeContentProtection(site: SiteConfig): void {
       },
     };
   }
+}
+
+function isNetworkInspect(value: unknown): value is NetworkInspectMessage {
+  return (
+    isRecord(value) &&
+    value.channel === NETWORK_BRIDGE_CHANNEL &&
+    value.type === "inspect" &&
+    typeof value.requestId === "string" &&
+    value.requestId.length <= 80 &&
+    isSiteId(value.site) &&
+    isNetworkMethod(value.method) &&
+    typeof value.body === "string"
+  );
+}
+
+function isNetworkSkipped(value: unknown): value is NetworkSkippedMessage {
+  return (
+    isRecord(value) &&
+    value.channel === NETWORK_BRIDGE_CHANNEL &&
+    value.type === "skipped" &&
+    isSiteId(value.site) &&
+    isNetworkMethod(value.method) &&
+    (value.outcome === "failed-open" || value.outcome === "unsupported")
+  );
+}
+
+function isNetworkMethod(value: unknown): value is "POST" | "PUT" | "PATCH" {
+  return value === "POST" || value === "PUT" || value === "PATCH";
+}
+
+function isSiteId(value: unknown): value is SiteConfig["id"] {
+  return (
+    value === "chatgpt" ||
+    value === "claude" ||
+    value === "gemini" ||
+    value === "perplexity" ||
+    value === "localhost"
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function renderHighlighted(

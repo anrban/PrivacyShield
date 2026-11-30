@@ -7,14 +7,18 @@ import {
 } from "./scan-protocol";
 
 export interface ScanClient {
-  scan(text: string, options: ScanOptions): Promise<Finding[]>;
+  scan(
+    text: string,
+    options: ScanOptions,
+    timeoutMs?: number,
+  ): Promise<Finding[]>;
 }
 
 export function createScanClient(): ScanClient {
   let nextRequestId = 0;
 
   return {
-    scan(text, options) {
+    scan(text, options, timeoutMs = 10_000) {
       const request: ScanRequest = {
         type: SCAN_REQUEST_TYPE,
         requestId: ++nextRequestId,
@@ -27,7 +31,7 @@ export function createScanClient(): ScanClient {
         const timeoutId = window.setTimeout(() => {
           settled = true;
           reject(new Error("Local scan timed out"));
-        }, 10_000);
+        }, timeoutMs);
 
         const fail = (error: Error): void => {
           if (settled) return;

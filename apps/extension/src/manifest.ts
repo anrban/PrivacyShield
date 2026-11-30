@@ -36,6 +36,18 @@ const manifest: ManifestV3Export = {
         "https://www.perplexity.ai/*",
         "http://localhost/*",
       ],
+      js: ["src/network-main.ts"],
+      run_at: "document_start",
+      world: "MAIN",
+    },
+    {
+      matches: [
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://www.perplexity.ai/*",
+        "http://localhost/*",
+      ],
       js: ["src/content.ts"],
       run_at: "document_idle",
     },
