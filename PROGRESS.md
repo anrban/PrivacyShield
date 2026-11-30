@@ -8,7 +8,7 @@
 - [x] Phase 3: Chrome extension MVP (localhost Chrome smoke test passed)
 - [x] Phase 4: Image redaction (faces + OCR + regions)
 - [x] Phase 5: Network firewall layer + proof UI
-- [ ] Phase 6: PWA for phones
+- [x] Phase 6: PWA for phones
 - [ ] Phase 7: Optional NER + reversible tokens
 - [ ] Phase 8: Evaluation, benchmarks, performance tuning
 - [ ] Phase 9: Demo kit, docs, slides, final polish
@@ -56,6 +56,17 @@
   mode, outcome, duration, and entity counts. The options page provides a
   dashboard, JSON export, and clear action; request URLs and bodies are never
   stored.
+- The phone PWA supports local text and image redaction, tier and mask-style
+  controls, and per-session metadata-only JSON/CSV audit exports. Raw text,
+  images, and Android share payloads remain in memory and are not persisted.
+- The PWA reuses the extension's image worker and bundles its model/OCR assets
+  locally. Its service worker precaches the production app shell and caches
+  tier-specific vision assets when first used; cache responses are normalized
+  so offline module and stylesheet loads work with compressed hosting
+  responses.
+- The PWA's Android share target accepts text and PNG/JPEG/WebP files through a
+  transient service-worker message bridge. Browser multipart share-target,
+  offline text redaction, and offline image redaction passed smoke checks.
 
 ## Known issues / TODO
 
@@ -71,13 +82,14 @@
   warn/audit pass-through, XHR masking, and metadata-only persistence. It is
   best-effort page API interception; streams, binary bodies, and page-overridden
   `fetch`/XHR methods are not covered and may bypass inspection.
-- Live PWA checks require a browser.
+- Native Android share chooser behavior still needs verification on an Android
+  device; the PWA share-target POST and in-memory handoff passed a browser smoke
+  check.
 - Context-dependent identification documents can vary by issuer/region; the
   current patterns are conservative heuristics, not authoritative verification.
-- The audit and tier APIs are ready, but extension/PWA integration and persisted
-  audit-history UI remain for later phases.
+- PWA audit history is intentionally kept in memory for the current session;
+  persistent text/image audit history is not implemented.
 
 ## Next step
 
-Begin Phase 6: build the phone-friendly PWA with local text/image workflows,
-offline assets, tier controls, audit export, and Android share-target support.
+Begin Phase 7: add optional local NER and reversible in-memory tokens.

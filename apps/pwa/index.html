@@ -5,12 +5,123 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#102a43" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <title>PrivacyShield</title>
+    <link rel="icon" href="/icons/privacyshield.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <title>PrivacyShield — local redaction</title>
   </head>
   <body>
-    <main>
-      <h1>PrivacyShield</h1>
-      <p>Core version: <span id="version">Loading…</span></p>
+    <main class="app-shell">
+      <header class="app-header">
+        <div>
+          <p class="eyebrow">On-device privacy</p>
+          <h1>PrivacyShield</h1>
+          <p>Redact sensitive text and image content before sharing.</p>
+        </div>
+        <span class="version-badge">v<span id="version">…</span></span>
+      </header>
+
+      <section class="panel controls" aria-labelledby="controls-title">
+        <h2 id="controls-title">Processing</h2>
+        <div class="control-grid">
+          <label for="mode">Device tier</label>
+          <select id="mode">
+            <option value="auto">Auto</option>
+            <option value="fast">Fast</option>
+            <option value="balanced">Balanced</option>
+            <option value="deep">Deep</option>
+          </select>
+          <label for="mask-style">Mask style</label>
+          <select id="mask-style">
+            <option value="full">Full</option>
+            <option value="partial">Partial</option>
+            <option value="token">Token (this scan only)</option>
+          </select>
+        </div>
+        <p id="tier-description" class="help-text">
+          Auto selects a tier on this device.
+        </p>
+      </section>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+
+      <section class="panel" aria-labelledby="text-title">
+        <h2 id="text-title">Text</h2>
+        <label class="field-label" for="input-text">Text to redact</label>
+        <textarea
+          id="input-text"
+          rows="7"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Paste text here. Processing stays on this device."
+        ></textarea>
+        <div class="button-row">
+          <button id="redact-text" class="primary">Redact text</button>
+          <button id="copy-text" disabled>Copy redacted text</button>
+          <button id="clear-text" class="quiet">Clear</button>
+        </div>
+        <p id="text-status" class="help-text" aria-live="polite"></p>
+        <label class="field-label" for="output-text">Redacted result</label>
+        <textarea
+          id="output-text"
+          rows="7"
+          readonly
+          placeholder="Your redacted result appears here."
+        ></textarea>
+      </section>
+
+      <section class="panel" aria-labelledby="image-title">
+        <h2 id="image-title">Image</h2>
+        <p class="help-text">
+          Choose a PNG, JPEG, or WebP image up to 20 MB. Local models load only
+          for image scans and are cached for later offline use after first use
+          online.
+        </p>
+        <label class="file-picker" for="image-file">Choose image</label>
+        <input
+          id="image-file"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+        />
+        <p id="image-name" class="help-text">No image selected.</p>
+        <div class="button-row">
+          <button id="process-image" class="primary">Redact image</button>
+          <button id="cancel-image" class="quiet" hidden>Cancel</button>
+          <a
+            id="download-image"
+            class="button-link"
+            hidden
+            download="redacted-image.png"
+            >Download redacted image</a
+          >
+        </div>
+        <p id="image-status" class="help-text" aria-live="polite"></p>
+        <img
+          id="image-preview"
+          class="image-preview"
+          alt="Redacted image preview"
+          hidden
+        />
+      </section>
+
+      <section class="panel" aria-labelledby="audit-title">
+        <h2 id="audit-title">Local audit history</h2>
+        <p id="audit-count" class="help-text">No scans in this session.</p>
+        <ul id="audit-list" class="audit-list"></ul>
+        <div class="button-row">
+          <button id="export-json" disabled>Export JSON</button>
+          <button id="export-csv" disabled>Export CSV</button>
+          <button id="clear-audit" class="quiet" disabled>Clear history</button>
+        </div>
+        <p class="help-text">
+          History is kept in memory only. Exports contain metadata, not source
+          text or images.
+        </p>
+      </section>
+
+      <footer>
+        <span id="offline-status">Local processing; no account or upload.</span>
+        <span>Core <span id="version-footer">…</span></span>
+      </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
