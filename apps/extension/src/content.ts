@@ -6,7 +6,7 @@ import {
   type ScanOptions,
 } from "@privacyshield/core";
 
-import { createScanWorkerClient, type ScanWorkerClient } from "./scan-client";
+import { createScanClient, type ScanClient } from "./scan-client";
 import {
   ENTITY_TYPES,
   MASKED_COUNT_KEY,
@@ -54,12 +54,12 @@ function initializeContentProtection(site: SiteConfig): void {
   let settingsReady = false;
   let maskedThisSession = 0;
   let activeReview: ReviewState | undefined;
-  let scanner: ScanWorkerClient | undefined;
+  let scanner: ScanClient | undefined;
   let pasteTimer = 0;
   let processingPastes = false;
 
-  const getScanner = (): ScanWorkerClient => {
-    scanner ??= createScanWorkerClient();
+  const getScanner = (): ScanClient => {
+    scanner ??= createScanClient();
     return scanner;
   };
 
@@ -237,8 +237,6 @@ function initializeContentProtection(site: SiteConfig): void {
       })
       .catch(() => {
         pendingInputs.delete(input);
-        scanner?.dispose();
-        scanner = undefined;
         ui.setStatus(
           "Local scan failed; the message was not sent. Please retry.",
         );

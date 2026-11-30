@@ -1,76 +1,68 @@
 import type { Finding, ScanOptions } from "@privacyshield/core";
 
-interface ScanRequest {
-  id: number;
-  text: string;
-  options: ScanOptions;
-}
+import {
+  SCAN_REQUEST_TYPE,
+  type ScanRequest,
+  type ScanResponse,
+} from "./scan-protocol";
 
-interface ScanResponse {
-  id: number;
-  findings?: Finding[];
-  error?: string;
-}
-
-interface PendingScan {
-  resolve(findings: Finding[]): void;
-  reject(error: Error): void;
-  timeoutId: number;
-}
-
-export interface ScanWorkerClient {
+export interface ScanClient {
   scan(text: string, options: ScanOptions): Promise<Finding[]>;
-  dispose(): void;
 }
 
-export function createScanWorkerClient(): ScanWorkerClient {
-  const worker = new Worker(new URL("./scan-worker.ts", import.meta.url), {
-    type: "module",
-  });
-  const pending = new Map<number, PendingScan>();
-  let nextId = 0;
-
-  worker.addEventListener("message", (event: MessageEvent<ScanResponse>) => {
-    const result = pending.get(event.data.id);
-    if (!result) return;
-    window.clearTimeout(result.timeoutId);
-    pending.delete(event.data.id);
-    if (event.data.error) {
-      result.reject(new Error("Local scan failed"));
-    } else {
-      result.resolve(event.data.findings ?? []);
-    }
-  });
-
-  worker.addEventListener("error", () => {
-    for (const request of pending.values()) {
-      window.clearTimeout(request.timeoutId);
-      request.reject(new Error("Local scan worker failed"));
-    }
-    pending.clear();
-  });
+export function createScanClient(): ScanClient {
+  let nextRequestId = 0;
 
   return {
     scan(text, options) {
-      const id = ++nextId;
+      const request: ScanRequest = {
+        type: SCAN_REQUEST_TYPE,
+        requestId: ++nextRequestId,
+        text,
+        options,
+      };
+
       return new Promise((resolve, reject) => {
+        let settled = false;
         const timeoutId = window.setTimeout(() => {
-          pending.delete(id);
+          settled = true;
           reject(new Error("Local scan timed out"));
         }, 10_000);
-        pending.set(id, { resolve, reject, timeoutId });
 
-        const request: ScanRequest = { id, text, options };
-        worker.postMessage(request);
+        const fail = (error: Error): void => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timeoutId);
+          reject(error);
+        };
+
+        void chrome.runtime.sendMessage(request).then(
+          (response: unknown) => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(timeoutId);
+            if (!isScanResponse(response, request.requestId)) {
+              reject(new Error("Local scan failed"));
+            } else {
+              resolve(response.findings);
+            }
+          },
+          () => fail(new Error("Local scan worker failed")),
+        );
       });
     },
-    dispose() {
-      worker.terminate();
-      for (const request of pending.values()) {
-        window.clearTimeout(request.timeoutId);
-        request.reject(new Error("Local scan worker stopped"));
-      }
-      pending.clear();
-    },
   };
+}
+
+function isScanResponse(
+  value: unknown,
+  requestId: number,
+): value is ScanResponse {
+  if (!isRecord(value)) return false;
+  const response = value;
+  return response.requestId === requestId && Array.isArray(response.findings);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

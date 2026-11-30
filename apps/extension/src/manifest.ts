@@ -40,19 +40,6 @@ const manifest: ManifestV3Export = {
       run_at: "document_idle",
     },
   ],
-  web_accessible_resources: [
-    {
-      resources: ["assets/scan-worker-*.js"],
-      matches: [
-        "https://chatgpt.com/*",
-        "https://claude.ai/*",
-        "https://gemini.google.com/*",
-        "https://www.perplexity.ai/*",
-        "http://localhost/*",
-      ],
-      use_dynamic_url: false,
-    },
-  ],
   content_security_policy: {
     extension_pages: "script-src 'self'; object-src 'self';",
   },

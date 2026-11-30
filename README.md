@@ -20,11 +20,13 @@ The extension build is written to `apps/extension/dist`. To try it in Chrome,
 open `chrome://extensions`, enable Developer mode, and choose **Load unpacked**
 with that directory. The Phase 3 extension protects prompt submission and paste
 on supported ChatGPT, Claude, Gemini, Perplexity, and localhost pages. It scans
-in a local worker, previews detected items in a review dialog, and provides
-site/entity settings from the popup and options page. A scan failure blocks
-submission rather than sending unreviewed text. Supported-site selectors still
-need a live-browser smoke test. The PWA development server is started by
-`npm run dev:pwa`.
+in the MV3 extension service worker, previews detected items in a review dialog,
+and provides site/entity settings from the popup and options page. A scan
+failure blocks submission rather than sending unreviewed text. Chrome smoke
+tests on localhost passed for masked submission, paste masking/undo, and the
+double-confirm original-send flow. Live AI-site selectors still need
+verification; ChatGPT was unreachable from the test environment. The PWA
+development server is started by `npm run dev:pwa`.
 
 ## Core API
 

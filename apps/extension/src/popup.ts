@@ -1,6 +1,6 @@
 import { InMemoryTokenVault, applyMasking } from "@privacyshield/core";
 
-import { createScanWorkerClient } from "./scan-client";
+import { createScanClient } from "./scan-client";
 import {
   ENTITY_TYPES,
   loadSettings,
@@ -90,7 +90,7 @@ sanitizeButton?.addEventListener("click", async () => {
   sanitizeButton.disabled = true;
   setStatus("Scanning page text locally…");
 
-  const scanner = createScanWorkerClient();
+  const scanner = createScanClient();
   try {
     const [page] = await chrome.scripting.executeScript({
       target: { tabId: activeTabId },
@@ -118,9 +118,10 @@ sanitizeButton?.addEventListener("click", async () => {
         : "No sensitive items found; page text copied.",
     );
   } catch {
-    setStatus("Could not scan or copy this page. No page text was sent.");
+    setStatus(
+      "Local scan or copy failed; the page text was not sent to a site.",
+    );
   } finally {
-    scanner.dispose();
     sanitizeButton.disabled = false;
   }
 });

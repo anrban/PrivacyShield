@@ -1,3 +1,6 @@
-chrome.runtime.onInstalled.addListener(() => {
-  // The service worker is intentionally idle until extension features are added.
+import { handleScanMessage } from "./scan-message";
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  const response = handleScanMessage(message);
+  if (response) sendResponse(response);
 });
