@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PrivacyShield settings</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      body {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 28px 20px;
+      }
+      h1,
+      h2 {
+        line-height: 1.2;
+      }
+      fieldset {
+        margin: 18px 0;
+        padding: 14px;
+        border: 1px solid #8193a6;
+        border-radius: 8px;
+      }
+      legend {
+        padding: 0 6px;
+        font-weight: 700;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 8px 18px;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      select,
+      input[type="range"],
+      button {
+        min-height: 38px;
+        font: inherit;
+      }
+      button {
+        padding: 6px 16px;
+        cursor: pointer;
+      }
+      #status {
+        min-height: 1.5em;
+      }
+      .metrics {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 0;
+        list-style: none;
+      }
+      .metrics li {
+        min-width: 130px;
+        padding: 10px;
+        border: 1px solid #8193a6;
+        border-radius: 6px;
+      }
+      .audit-table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      th,
+      td {
+        padding: 7px;
+        border-bottom: 1px solid #8193a6;
+        text-align: left;
+        white-space: nowrap;
+      }
+      td:last-child {
+        white-space: normal;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>PrivacyShield settings</h1>
+      <p>Preferences and aggregate counts stay in this browser.</p>
+      <fieldset>
+        <legend>Supported sites</legend>
+        <div id="sites" class="grid"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Detection entities</legend>
+        <div id="entities" class="grid"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Redaction</legend>
+        <label for="mask-style">Default mask style</label>
+        <select id="mask-style">
+          <option value="full">Full</option>
+          <option value="partial">Partial</option>
+          <option value="token">Token</option>
+        </select>
+        <label for="threshold">
+          Confidence threshold:
+          <output id="threshold-value">0.68</output>
+        </label>
+        <input
+          id="threshold"
+          type="range"
+          min="0.5"
+          max="0.99"
+          step="0.01"
+          value="0.68"
+        />
+      </fieldset>
+      <fieldset>
+        <legend>Network firewall</legend>
+        <label for="network-mode">Outgoing request behavior</label>
+        <select id="network-mode">
+          <option value="strict">Strict — mask matches before sending</option>
+          <option value="warn">Warn — notify, but allow unchanged</option>
+          <option value="audit">Audit — allow and record metadata</option>
+        </select>
+        <p>
+          Only text request bodies up to 64 KiB sent by fetch or XMLHttpRequest
+          to supported AI domains are inspected. Unsupported bodies and scan
+          errors are allowed unchanged.
+        </p>
+        <p>
+          This is best-effort page API interception, not a browser-level network
+          proxy. Streaming/binary requests and page-overridden APIs may bypass
+          inspection.
+        </p>
+      </fieldset>
+      <section aria-labelledby="network-audit-title">
+        <h2 id="network-audit-title">Network proof</h2>
+        <p>
+          This local feed contains request metadata and entity counts only; it
+          never stores request URLs, bodies, or matched values.
+        </p>
+        <ul class="metrics" aria-label="Network activity summary">
+          <li>
+            Recorded requests: <strong id="network-request-count">0</strong>
+          </li>
+          <li>Masked: <strong id="network-masked-count">0</strong></li>
+          <li>Failed open: <strong id="network-failed-count">0</strong></li>
+        </ul>
+        <div class="audit-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Time</th>
+                <th scope="col">Site</th>
+                <th scope="col">Method</th>
+                <th scope="col">Mode</th>
+                <th scope="col">Outcome</th>
+                <th scope="col">Findings</th>
+                <th scope="col">Scan time</th>
+              </tr>
+            </thead>
+            <tbody id="network-audit-rows"></tbody>
+          </table>
+        </div>
+        <button id="export-network-audit" type="button">Export metadata</button>
+        <button id="clear-network-audit" type="button">
+          Clear network history
+        </button>
+      </section>
+      <button id="save-settings" type="button">Save settings</button>
+      <p id="status" role="status" aria-live="polite"></p>
+    </main>
+    <script type="module" src="/src/options.ts"></script>
+  </body>
+</html>

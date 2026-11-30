@@ -5,14 +5,20 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit -p tsconfig.json && vite build"
+    "build": "tsc --noEmit -p tsconfig.json && vite build && node scripts/copy-vision-assets.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@privacyshield/core": "*"
+    "@privacyshield/core": "*",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@vladmandic/human": "^3.3.6",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
-    "@types/chrome": "^0.0.287",
     "@crxjs/vite-plugin": "^2.0.0-beta.28",
-    "vite": "^6.0.7"
+    "@types/chrome": "^0.0.287",
+    "jsdom": "^25.0.1",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8"
   }
 }

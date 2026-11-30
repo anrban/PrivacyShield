@@ -18,7 +18,34 @@ npm run dev:pwa
 
 The extension build is written to `apps/extension/dist`. To try it in Chrome,
 open `chrome://extensions`, enable Developer mode, and choose **Load unpacked**
-with that directory. The PWA development server is started by `npm run dev:pwa`.
+with that directory. The Phase 3 extension protects prompt submission and paste
+on supported ChatGPT, Claude, Gemini, Perplexity, and localhost pages. It scans
+in the MV3 extension service worker, previews detected items in a review dialog,
+and provides site/entity settings from the popup and options page. A scan
+failure blocks submission rather than sending unreviewed text. Chrome smoke
+tests on localhost passed for masked submission, paste masking/undo, and the
+double-confirm original-send flow. Live AI-site selectors still need
+verification; ChatGPT was unreachable from the test environment.
+
+The popup also redacts PNG, JPEG, and WebP files (up to 20 MB), or a screenshot
+of the active tab. Balanced mode detects faces; Deep mode also runs local
+English OCR to find and mask sensitive text. Fast mode skips image detection,
+and Auto does not enable OCR. The face model, OCR engine, and language data are
+bundled locally during the extension build; image contents and OCR text are not
+uploaded or persisted. The PWA development server is started by
+`npm run dev:pwa`.
+
+The extension's Network firewall setting applies to string-bodied POST, PUT,
+and PATCH requests made with `fetch` or `XMLHttpRequest` to supported AI
+destinations. Strict mode (the default) masks findings before sending; Warn
+notifies and allows the original request; Audit allows it and records metadata.
+Bodies over 64 KiB, unsupported body types, scan errors, and timeouts are
+allowed unchanged. The options page shows and exports the latest 200 metadata-
+only events; it does not store request URLs, bodies, or matched values.
+
+This is best-effort page API interception, not a browser-level network proxy.
+Binary/streaming requests and traffic sent through APIs outside the guarded
+`fetch`/XHR methods are not inspected, and a page can replace those methods.
 
 ## Core API
 
@@ -48,4 +75,4 @@ npm run redact:file -- ./sample.txt
 ```
 
 See `BUILD_PLAN.md` for the phased implementation and `PROGRESS.md` for status.
-The extension and PWA remain minimal shells until their respective phases.
+The phone PWA, optional NER, evaluation, and demo kit remain for later phases.
