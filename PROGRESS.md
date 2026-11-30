@@ -5,7 +5,8 @@
 - [x] Phase 0: Scaffold and tooling
 - [x] Phase 1: Core text engine (validators + detectors + masking)
 - [x] Phase 2: Audit log + tiers + test harness
-- [ ] Phase 3: Chrome extension MVP (text interception + preview)
+- [ ] Phase 3: Chrome extension MVP (implementation complete; browser
+      acceptance pending)
 - [ ] Phase 4: Image redaction (faces + OCR + regions)
 - [ ] Phase 5: Network firewall layer + proof UI
 - [ ] Phase 6: PWA for phones
@@ -34,11 +35,15 @@
   when reduced-data preference or low CPU/memory already selects fast mode.
 - The file CLI requires a prior `npm run build`; it prints masked text and a
   metadata-only audit summary, never the original file contents.
+- Phase 3 adds worker-based prompt/paste scanning, a Shadow DOM review dialog,
+  popup/options controls, and a per-site status badge. Failed prompt scans block
+  sending; IP detection remains opt-in by default.
 
 ## Known issues / TODO
 
-- The extension scaffold is buildable but has no user-facing protection yet.
-- Chrome unpacked-install and live PWA checks require a browser.
+- Chrome unpacked-install and supported-site prompt/paste smoke tests have not
+  been run; selector compatibility may need adjustment as those sites change.
+- Live PWA checks require a browser.
 - Context-dependent identification documents can vary by issuer/region; the
   current patterns are conservative heuristics, not authoritative verification.
 - The audit and tier APIs are ready, but extension/PWA integration and persisted
@@ -46,4 +51,6 @@
 
 ## Next step
 
-Implement Phase 3: Chrome extension text interception and review UI.
+Load the unpacked extension in Chrome and smoke-test prompt submission and paste
+on localhost plus one supported AI site with synthetic data. Then mark Phase 3
+complete and begin Phase 4.

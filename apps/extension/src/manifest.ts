@@ -5,7 +5,13 @@ const manifest: ManifestV3Export = {
   name: "PrivacyShield",
   version: "0.1.0",
   description: "On-device PII and credential redaction.",
-  permissions: ["storage", "activeTab", "scripting", "offscreen"],
+  permissions: [
+    "storage",
+    "activeTab",
+    "scripting",
+    "offscreen",
+    "clipboardWrite",
+  ],
   host_permissions: [
     "https://chatgpt.com/*",
     "https://claude.ai/*",
@@ -20,6 +26,7 @@ const manifest: ManifestV3Export = {
   action: {
     default_popup: "popup.html",
   },
+  options_page: "options.html",
   content_scripts: [
     {
       matches: [
@@ -30,6 +37,20 @@ const manifest: ManifestV3Export = {
         "http://localhost/*",
       ],
       js: ["src/content.ts"],
+      run_at: "document_idle",
+    },
+  ],
+  web_accessible_resources: [
+    {
+      resources: ["assets/scan-worker-*.js"],
+      matches: [
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://www.perplexity.ai/*",
+        "http://localhost/*",
+      ],
+      use_dynamic_url: false,
     },
   ],
   content_security_policy: {

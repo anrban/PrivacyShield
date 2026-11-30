@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PrivacyShield settings</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      body {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 28px 20px;
+      }
+      h1,
+      h2 {
+        line-height: 1.2;
+      }
+      fieldset {
+        margin: 18px 0;
+        padding: 14px;
+        border: 1px solid #8193a6;
+        border-radius: 8px;
+      }
+      legend {
+        padding: 0 6px;
+        font-weight: 700;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 8px 18px;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      select,
+      input[type="range"],
+      button {
+        min-height: 38px;
+        font: inherit;
+      }
+      button {
+        padding: 6px 16px;
+        cursor: pointer;
+      }
+      #status {
+        min-height: 1.5em;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>PrivacyShield settings</h1>
+      <p>Preferences and aggregate counts stay in this browser.</p>
+      <fieldset>
+        <legend>Supported sites</legend>
+        <div id="sites" class="grid"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Detection entities</legend>
+        <div id="entities" class="grid"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Redaction</legend>
+        <label for="mask-style">Default mask style</label>
+        <select id="mask-style">
+          <option value="full">Full</option>
+          <option value="partial">Partial</option>
+          <option value="token">Token</option>
+        </select>
+        <label for="threshold">
+          Confidence threshold:
+          <output id="threshold-value">0.68</output>
+        </label>
+        <input
+          id="threshold"
+          type="range"
+          min="0.5"
+          max="0.99"
+          step="0.01"
+          value="0.68"
+        />
+      </fieldset>
+      <button id="save-settings" type="button">Save settings</button>
+      <p id="status" role="status" aria-live="polite"></p>
+    </main>
+    <script type="module" src="/src/options.ts"></script>
+  </body>
+</html>

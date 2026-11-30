@@ -7,7 +7,7 @@ export {
   toJson,
 } from "./audit.js";
 export { detectTier, runMicroBenchmark } from "./tiers.js";
-export { InMemoryTokenVault } from "./masking.js";
+export { InMemoryTokenVault, applyMasking, maskValue } from "./masking.js";
 export { luhnCheck } from "./validators/luhn.js";
 export { verhoeffCheck } from "./validators/verhoeff.js";
 export { gstinCheck } from "./validators/gstin.js";
