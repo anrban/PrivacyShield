@@ -14,7 +14,7 @@
         color: #14283c;
       }
       body {
-        width: 320px;
+        width: 380px;
         margin: 0;
         padding: 18px;
       }
@@ -50,6 +50,25 @@
       .secondary {
         background: transparent;
       }
+      .image-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .image-actions button {
+        margin-top: 8px;
+      }
+      #image-preview {
+        display: block;
+        max-width: 100%;
+        max-height: 260px;
+        margin-top: 12px;
+      }
+      #download-image[hidden],
+      #image-preview[hidden],
+      #cancel-image[hidden] {
+        display: none;
+      }
     </style>
   </head>
   <body>
@@ -70,6 +89,24 @@
       <button id="sanitize-page" type="button">
         Sanitize this page's text
       </button>
+      <fieldset>
+        <legend>Image redaction</legend>
+        <p>Balanced detects faces. Deep also runs local English OCR.</p>
+        <label for="image-file">Choose an image</label>
+        <input id="image-file" type="file" accept="image/*" />
+        <div class="image-actions">
+          <button id="redact-image" type="button">Redact selected image</button>
+          <button id="capture-image" type="button">Capture this tab</button>
+        </div>
+        <button id="cancel-image" class="secondary" type="button" hidden>
+          Cancel image processing
+        </button>
+        <img id="image-preview" alt="Redacted image preview" hidden />
+        <a id="download-image" hidden download="privacyshield-redacted.png">
+          Download redacted image
+        </a>
+        <p id="image-status" role="status" aria-live="polite"></p>
+      </fieldset>
       <button id="open-options" class="secondary" type="button">
         Settings
       </button>

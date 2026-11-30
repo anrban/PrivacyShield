@@ -5,4 +5,7 @@ import manifest from "./src/manifest";
 
 export default defineConfig({
   plugins: [crx({ manifest })],
+  worker: {
+    format: "es",
+  },
 });

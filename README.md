@@ -25,8 +25,15 @@ and provides site/entity settings from the popup and options page. A scan
 failure blocks submission rather than sending unreviewed text. Chrome smoke
 tests on localhost passed for masked submission, paste masking/undo, and the
 double-confirm original-send flow. Live AI-site selectors still need
-verification; ChatGPT was unreachable from the test environment. The PWA
-development server is started by `npm run dev:pwa`.
+verification; ChatGPT was unreachable from the test environment.
+
+The popup also redacts PNG, JPEG, and WebP files (up to 20 MB), or a screenshot
+of the active tab. Balanced mode detects faces; Deep mode also runs local
+English OCR to find and mask sensitive text. Fast mode skips image detection,
+and Auto does not enable OCR. The face model, OCR engine, and language data are
+bundled locally during the extension build; image contents and OCR text are not
+uploaded or persisted. The PWA development server is started by
+`npm run dev:pwa`.
 
 ## Core API
 
@@ -56,4 +63,4 @@ npm run redact:file -- ./sample.txt
 ```
 
 See `BUILD_PLAN.md` for the phased implementation and `PROGRESS.md` for status.
-Image protection, network firewalling, and the PWA remain for later phases.
+Network firewalling and the phone PWA remain for later phases.
