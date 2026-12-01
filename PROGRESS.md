@@ -9,9 +9,10 @@
 - [x] Phase 4: Image redaction (faces + OCR + regions)
 - [x] Phase 5: Network firewall layer + proof UI
 - [x] Phase 6: PWA for phones
-- [ ] Phase 7: Optional NER + reversible tokens
-- [ ] Phase 8: Evaluation, benchmarks, performance tuning
-- [ ] Phase 9: Demo kit, docs, slides, final polish
+- [x] Phase 7: Optional NER + reversible tokens
+- [x] Phase 8: Evaluation, benchmarks, performance tuning
+- [x] Phase 9: Demo kit, docs, and final polish
+- [x] Phase 10: Opt-in browser AI coverage
 
 ## Decisions made
 
@@ -25,7 +26,8 @@
 - Use explicit `.js` relative imports in core source so its emitted ESM works
   both in browser bundlers and directly in Node.
 - Checksum failures on Aadhaar/cards remain below threshold unless matching
-  context is nearby; GSTIN validation uses the base-36 weighted checksum.
+  context is nearby (including the common Aadhaar spelling variant `adhar`);
+  GSTIN validation uses the base-36 weighted checksum.
 - Token values are retained only by an explicitly supplied in-memory vault;
   each `redact` call otherwise creates a fresh vault.
 - `redact` is asynchronous from Phase 2 onward because it creates salted
@@ -67,6 +69,31 @@
 - The PWA's Android share target accepts text and PNG/JPEG/WebP files through a
   transient service-worker message bridge. Browser multipart share-target,
   offline text redaction, and offline image redaction passed smoke checks.
+- Phase 7 adds opt-in, context-labeled name and street-address heuristics
+  (`NAME`/`ADDRESS`) and exposes those entities in extension settings. They
+  default off to limit heuristic false positives. The core accepts an
+  asynchronous NER adapter only in Deep mode and validates its ranges,
+  confidence, and entity types before masking.
+- Reversible token mappings remain caller-owned in-memory vaults. The PWA uses
+  a random session namespace, permits explicit local restoration, and provides
+  a clear-vault action. Clearing does not reuse token numbers within that
+  session; raw values are not written to audit records.
+- Phase 8 adds a fabricated labeled dataset with exact-span micro/macro
+  reporting, a root `npm run evaluate` command, Node throughput timing, and
+  pathological-input regression coverage. These metrics characterize only
+  the small synthetic fixture and are not production accuracy claims.
+- Phase 9 adds a loopback-only fake KYC page/server, architecture and threat
+  model documentation, a judge walkthrough, a release checklist, and
+  `npm run audit:build` for generated local asset references and manifests.
+  Production build, all workspace tests, lint, formatting, production
+  dependency audit, synthetic evaluation, and built-URL audit passed. The demo
+  serves its static page and fixed response locally and rejects POST bodies.
+- The PWA image workflow now accepts an explicit manual region for whole-card
+  masking. It works without OCR/models in Fast mode; processing remains local.
+- Phase 10 adds an optional all-HTTP/HTTPS permission flow for generic
+  browser-based AI sites. It remains off by default; generic scanning is gated
+  by an explicit popup toggle and field-label heuristics, while the page
+  network bridge remains restricted to configured sites.
 
 ## Known issues / TODO
 
@@ -76,7 +103,8 @@
   AI-site selector compatibility remains unverified.
 - Deep-mode OCR and Balanced-mode face detection passed local Chrome checks;
   the synthetic OCR test made no external HTTP(S) requests. The screenshot
-  button's capture path still needs a real toolbar-triggered browser check:
+  button's captured-PNG-to-local-redaction handoff has a popup regression
+  test; actual toolbar-triggered capture still needs a browser UI check because
   headless Chrome's DevTools endpoint could not open the extension action.
 - The network guard passed localhost Chrome checks for strict masking,
   warn/audit pass-through, XHR masking, and metadata-only persistence. It is
@@ -87,9 +115,28 @@
   check.
 - Context-dependent identification documents can vary by issuer/region; the
   current patterns are conservative heuristics, not authoritative verification.
+- Full-card boundaries are not inferred automatically. In the PWA, select the
+  complete document rectangle manually or mask the entire image, then inspect
+  the output before sharing.
 - PWA audit history is intentionally kept in memory for the current session;
   persistent text/image audit history is not implemented.
+- No model-backed NER implementation is bundled yet. The optional Deep-mode
+  adapter interface is ready for an offline model provider; any heavy adapter
+  should run inference in a worker.
+- The evaluation timing is a Node baseline. Mobile browser performance must be
+  profiled separately on target devices; procedure and measurement caveats are
+  documented in `docs/performance.md`.
+- The Phase 9 KYC demo uses fabricated values only and its fixed mock endpoint
+  receives no form content. The built-URL audit must be run after `npm run
+build`; it checks output references but does not replace review of newly
+  introduced browser permissions or code paths.
+- Generic AI-site support is heuristic and has not been verified against live
+  third-party sites; native apps and pages with unrecognized prompt controls
+  remain unsupported. Broad host permission requires an explicit Chrome
+  confirmation and can be removed when the toggle is disabled.
 
 ## Next step
 
-Begin Phase 7: add optional local NER and reversible in-memory tokens.
+Verify generic prompt-field compatibility on representative browser AI sites
+before packaging. Use `docs/demo-guide.md` for the synthetic judge walkthrough
+and repeat `docs/release-checklist.md` before publishing.

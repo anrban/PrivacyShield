@@ -4,13 +4,23 @@ import { normalizeDigits } from "./detectors/common.js";
 export class InMemoryTokenVault implements TokenVault {
   private readonly tokens = new Map<string, string>();
   private readonly values = new Map<string, string>();
+  private readonly counters = new Map<EntityType, number>();
+
+  constructor(private readonly sessionId = "") {
+    if (sessionId && !/^[A-Za-z0-9-]{1,36}$/.test(sessionId)) {
+      throw new RangeError("Token vault session ID must be alphanumeric");
+    }
+  }
 
   getOrCreate(type: EntityType, value: string): string {
     const key = `${type}:${value}`;
     const existing = this.tokens.get(key);
     if (existing) return existing;
 
-    const token = `[${type}_${this.countType(type) + 1}]`;
+    const session = this.sessionId ? `_${this.sessionId}` : "";
+    const nextIndex = (this.counters.get(type) ?? 0) + 1;
+    const token = `[${type}${session}_${nextIndex}]`;
+    this.counters.set(type, nextIndex);
     this.tokens.set(key, token);
     this.values.set(token, value);
     return token;
@@ -24,14 +34,14 @@ export class InMemoryTokenVault implements TokenVault {
     this.tokens.clear();
     this.values.clear();
   }
+}
 
-  private countType(type: EntityType): number {
-    let count = 0;
-    for (const token of this.values.keys()) {
-      if (token.startsWith(`[${type}_`)) count += 1;
-    }
-    return count;
-  }
+export function restoreTokens(text: string, vault: TokenVault): string {
+  if (!vault.getValue) return text;
+  return text.replace(
+    /\[[A-Z_]+(?:_[A-Za-z0-9-]+)?_\d+\]/g,
+    (token) => vault.getValue?.(token) ?? token,
+  );
 }
 
 export function maskValue(

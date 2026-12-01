@@ -65,6 +65,24 @@ describe("image redaction planning", () => {
     ]);
   });
 
+  it("masks a manually selected and clipped document area in fast mode", () => {
+    const plan = createImageRedactionPlan(120, 80, "fast", [], [], {}, [
+      { left: -5, top: 10, width: 20, height: 30 },
+    ]);
+
+    expect(plan).toEqual({
+      regions: [
+        {
+          kind: "manual",
+          box: { left: 0, top: 10, width: 15, height: 30 },
+        },
+      ],
+      faceCount: 0,
+      sensitiveTextCount: 0,
+      summary: {},
+    });
+  });
+
   it("maps a split OCR email to one padded image region without returning its text", () => {
     const plan = createImageRedactionPlan(120, 80, "deep", [], [emailWords], {
       enabledEntities: ["EMAIL"],

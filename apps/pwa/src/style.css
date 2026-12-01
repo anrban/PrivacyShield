@@ -128,6 +128,23 @@ h2 {
   gap: 0.6rem 0.8rem;
 }
 
+.feature-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.feature-toggle input {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  margin: 0.1rem 0 0;
+  accent-color: #145a78;
+}
+
 label,
 .field-label {
   font-weight: 650;
@@ -168,6 +185,7 @@ textarea:focus,
 select:focus,
 button:focus-visible,
 a:focus-visible,
+.selection-surface:focus-visible,
 .file-picker:focus-within {
   outline: 3px solid #8cc9df;
   outline-offset: 2px;
@@ -199,7 +217,12 @@ a:focus-visible,
   font-weight: 650;
 }
 
+.status:empty {
+  display: none;
+}
+
 .file-picker {
+  position: relative;
   display: inline-flex;
   align-items: center;
   margin-top: 0.5rem;
@@ -223,6 +246,38 @@ input[type="file"] {
   border-radius: 0.75rem;
   object-fit: contain;
   background: #edf2f5;
+}
+
+.image-selection {
+  margin-top: 0.9rem;
+}
+
+.selection-surface {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  margin-top: 0.65rem;
+  outline: 1px solid #b5c5d2;
+  border-radius: 0.75rem;
+  background: #edf2f5;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.selection-surface img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.selection-box {
+  position: absolute;
+  border: 2px solid #fff;
+  background: rgb(0 0 0 / 78%);
+  box-shadow: 0 0 0 1px #172b3a;
+  pointer-events: none;
 }
 
 .audit-list {
@@ -251,5 +306,26 @@ footer {
 
   .panel {
     padding: 1.3rem;
+  }
+}
+
+@media (max-width: 440px) {
+  .app-shell {
+    width: min(100% - 1rem, 760px);
+  }
+
+  .panel {
+    padding: 0.85rem;
+  }
+
+  .button-row > button.primary {
+    flex-basis: 100%;
+  }
+
+  .button-row > button:not(.primary),
+  .button-row > .button-link {
+    flex: 1 1 auto;
+    justify-content: center;
+    text-align: center;
   }
 }

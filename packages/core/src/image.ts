@@ -19,7 +19,7 @@ export interface OcrLine {
 }
 
 export interface ImageRegion {
-  kind: "face" | "sensitive-text";
+  kind: "face" | "sensitive-text" | "manual";
   box: ImageBox;
 }
 
@@ -54,12 +54,18 @@ export function createImageRedactionPlan(
   faces: readonly ImageBox[],
   lines: readonly OcrLine[],
   options: ScanOptions = {},
+  manualBoxes: readonly ImageBox[] = [],
 ): ImageRedactionPlan {
   validateImageDimensions(width, height);
 
+  const manualRegions = manualBoxes
+    .map((box) => clipManualBox(box, width, height))
+    .filter((box): box is ImageBox => box !== undefined)
+    .map((box): ImageRegion => ({ kind: "manual", box }));
+
   if (mode === "fast") {
     return {
-      regions: [],
+      regions: manualRegions,
       faceCount: 0,
       sensitiveTextCount: 0,
       summary: {},
@@ -73,7 +79,7 @@ export function createImageRedactionPlan(
 
   if (mode !== "deep") {
     return {
-      regions: faceRegions,
+      regions: [...faceRegions, ...manualRegions],
       faceCount: faceRegions.length,
       sensitiveTextCount: 0,
       summary: {},
@@ -124,11 +130,30 @@ export function createImageRedactionPlan(
   }
 
   return {
-    regions: [...faceRegions, ...textRegions],
+    regions: [...faceRegions, ...textRegions, ...manualRegions],
     faceCount: faceRegions.length,
     sensitiveTextCount,
     summary,
   };
+}
+
+function clipManualBox(
+  box: ImageBox,
+  width: number,
+  height: number,
+): ImageBox | undefined {
+  if (!isUsableBox(box)) return undefined;
+  const left = Math.max(0, Math.min(width, box.left));
+  const top = Math.max(0, Math.min(height, box.top));
+  const right = Math.max(0, Math.min(width, box.left + box.width));
+  const bottom = Math.max(0, Math.min(height, box.top + box.height));
+  const clipped = {
+    left,
+    top,
+    width: right - left,
+    height: bottom - top,
+  };
+  return isUsableBox(clipped) ? clipped : undefined;
 }
 
 function isUsableBox(box: ImageBox): boolean {

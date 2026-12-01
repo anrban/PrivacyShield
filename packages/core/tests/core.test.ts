@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   AuditSession,
@@ -10,6 +10,7 @@ import {
   isHighEntropy,
   luhnCheck,
   redact,
+  restoreTokens,
   runMicroBenchmark,
   scan,
   shannonEntropy,
@@ -103,11 +104,14 @@ describe("PII and credential detection", () => {
     });
   });
 
-  it("does not detect an invalid Aadhaar checksum without strong context", () => {
+  it("does not detect invalid Aadhaar checksums without strong context", async () => {
     const aadhaar = makeAadhaar();
     const invalid = `${aadhaar.slice(0, -1)}${(Number(aadhaar.at(-1)) + 1) % 10}`;
     expect(findingTypes(invalid)).not.toContain("AADHAAR");
     expect(findingTypes(`Aadhaar number ${invalid}`)).toContain("AADHAAR");
+    const misspelledContext = `adhar number ${invalid}`;
+    expect(findingTypes(misspelledContext)).toContain("AADHAAR");
+    expect((await redact(misspelledContext)).sanitized).not.toContain(invalid);
     expect(findingTypes("Order 123456789012")).not.toContain("AADHAAR");
   });
 
@@ -251,6 +255,102 @@ describe("redaction engine", () => {
     expect(vault.getValue("[AADHAAR_1]")).toBeUndefined();
   });
 
+  it("uses isolated token namespaces and restores known tokens only from memory", async () => {
+    const vault = new InMemoryTokenVault("session-a1");
+    const email = "token.person@example.test";
+    const result = await redact(email, {
+      maskStyle: "token",
+      tokenVault: vault,
+    });
+
+    expect(result.sanitized).toBe("[EMAIL_session-a1_1]");
+    expect(JSON.stringify(result.audit)).not.toContain(email);
+    expect(
+      restoreTokens(`${result.sanitized} [EMAIL_session-b2_1]`, vault),
+    ).toBe(`${email} [EMAIL_session-b2_1]`);
+    vault.clear();
+    expect(restoreTokens(result.sanitized, vault)).toBe(result.sanitized);
+    expect(vault.getOrCreate("EMAIL", email)).toBe("[EMAIL_session-a1_2]");
+    expect(() => new InMemoryTokenVault("session]1")).toThrow(RangeError);
+  });
+
+  it("detects names and street addresses only when heuristics are enabled", async () => {
+    const text = "Name: Ada Lovelace\nAddress: 10 Downing Street, London";
+    expect(scan(text)).toHaveLength(0);
+    expect(
+      scan(text, { enabledEntities: ["NAME"] }).map(({ type }) => type),
+    ).toEqual(["NAME"]);
+    const result = await redact(text, {
+      includeNamesAndAddresses: true,
+      maskStyle: "full",
+    });
+    expect(result.sanitized).toBe("Name: [NAME]\nAddress: [ADDRESS]");
+    expect(JSON.stringify(result.audit)).not.toContain("Ada Lovelace");
+    expect(
+      result.findings.map(({ type, start, end }) => ({
+        type,
+        value: text.slice(start, end),
+      })),
+    ).toEqual([
+      { type: "NAME", value: "Ada Lovelace" },
+      { type: "ADDRESS", value: "10 Downing Street, London" },
+    ]);
+    expect(
+      scan("Ada Lovelace lives at 10 Downing Street").some(
+        ({ type }) => type === "NAME" || type === "ADDRESS",
+      ),
+    ).toBe(false);
+    expect(
+      scan("Name: account owner", { includeNamesAndAddresses: true }),
+    ).toHaveLength(0);
+  });
+
+  it("invokes optional NER adapters only in deep mode and validates candidates", async () => {
+    const recognize = vi.fn().mockResolvedValue([
+      {
+        type: "NAME",
+        start: 0,
+        end: "Ada Lovelace".length,
+        confidence: 0.91,
+      },
+    ]);
+    const adapter = { recognize };
+
+    const balanced = await redact("Ada Lovelace", {
+      mode: "balanced",
+      nerAdapter: adapter,
+    });
+    expect(recognize).not.toHaveBeenCalled();
+    expect(balanced.findings).toHaveLength(0);
+
+    const deep = await redact("Ada Lovelace", {
+      mode: "deep",
+      nerAdapter: adapter,
+    });
+    expect(recognize).toHaveBeenCalledOnce();
+    expect(deep.sanitized).toBe("[NAME]");
+    expect(deep.audit.summary).toEqual({ NAME: 1 });
+    expect(JSON.stringify(deep.audit)).not.toContain("Ada Lovelace");
+
+    await redact("Ada Lovelace", {
+      mode: "deep",
+      enabledEntities: ["EMAIL"],
+      nerAdapter: adapter,
+    });
+    expect(recognize).toHaveBeenCalledTimes(2);
+
+    await expect(
+      redact("Ada", {
+        mode: "deep",
+        nerAdapter: {
+          recognize: async () => [
+            { type: "NAME", start: -1, end: 4, confidence: 0.9 },
+          ],
+        },
+      }),
+    ).rejects.toThrow(RangeError);
+  });
+
   it("builds metadata-only audit records and exports without raw values", async () => {
     const sensitiveEmail = "audit.person.unique@example.test";
     const text = `Contact ${sensitiveEmail}; again ${sensitiveEmail}`;
@@ -355,5 +455,14 @@ describe("redaction engine", () => {
     const started = performance.now();
     scan(text);
     expect(performance.now() - started).toBeLessThan(300);
+  });
+
+  it("handles repeated near-miss name and address fields without pathological slowdown", () => {
+    const text = "Name: account owner\nAddress: 123 Oak\n".repeat(5_000);
+    const started = performance.now();
+    const findings = scan(text, { includeNamesAndAddresses: true });
+
+    expect(findings).toHaveLength(0);
+    expect(performance.now() - started).toBeLessThan(2_000);
   });
 });

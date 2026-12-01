@@ -16,6 +16,8 @@ const ENTITY_TYPES: readonly EntityType[] = [
   "DRIVING_LICENSE",
   "GSTIN",
   "DOB",
+  "NAME",
+  "ADDRESS",
   "SECRET",
   "IP",
 ];

@@ -23,7 +23,7 @@ scope.addEventListener("message", (event: MessageEvent<unknown>) => {
 });
 
 async function processImage(request: ImageProcessRequest): Promise<void> {
-  if (request.mode === "fast") {
+  if (request.mode === "fast" && !request.manualRegions?.length) {
     postResult({ error: "FAST_TIER_UNSUPPORTED" });
     return;
   }
@@ -37,9 +37,12 @@ async function processImage(request: ImageProcessRequest): Promise<void> {
     );
     validateImageDimensions(bitmap.width, bitmap.height);
 
-    progress("loading-model", 5);
-    failureStage = "face";
-    const faces = await detectFaces(bitmap, request.assets.modelBasePath);
+    const faces: ImageBox[] = [];
+    if (request.mode !== "fast") {
+      progress("loading-model", 5);
+      failureStage = "face";
+      faces.push(...(await detectFaces(bitmap, request.assets.modelBasePath)));
+    }
 
     const lines: OcrLine[] = [];
     if (request.mode === "deep") {
@@ -80,6 +83,7 @@ async function processImage(request: ImageProcessRequest): Promise<void> {
       faces,
       lines,
       request.scanOptions,
+      request.manualRegions ?? [],
     );
 
     failureStage = "mask";
@@ -205,7 +209,24 @@ function isProcessRequest(value: unknown): value is ImageProcessRequest {
     (value.mode === "fast" ||
       value.mode === "balanced" ||
       value.mode === "deep") &&
-    isRecord(value.assets)
+    isRecord(value.assets) &&
+    (value.manualRegions === undefined ||
+      (Array.isArray(value.manualRegions) &&
+        value.manualRegions.every(isImageBox)))
+  );
+}
+
+function isImageBox(value: unknown): value is ImageBox {
+  return (
+    isRecord(value) &&
+    typeof value.left === "number" &&
+    Number.isFinite(value.left) &&
+    typeof value.top === "number" &&
+    Number.isFinite(value.top) &&
+    typeof value.width === "number" &&
+    Number.isFinite(value.width) &&
+    typeof value.height === "number" &&
+    Number.isFinite(value.height)
   );
 }
 

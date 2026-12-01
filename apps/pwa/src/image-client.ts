@@ -1,4 +1,5 @@
 import type {
+  ImageBox,
   ImageRedactionPlan,
   ProcessingMode,
   ScanOptions,
@@ -23,6 +24,7 @@ export function startImageRedaction(
     stage: "loading-model" | "detecting-faces" | "reading-text" | "masking";
     percent: number;
   }) => void,
+  manualRegions: readonly ImageBox[] = [],
 ): ImageRedactionJob {
   const worker = new Worker(
     new URL("../../extension/src/image-worker.ts", import.meta.url),
@@ -81,6 +83,7 @@ export function startImageRedaction(
         mode,
         scanOptions,
         assets,
+        manualRegions,
       };
       worker.postMessage(request, [data]);
     })

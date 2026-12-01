@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "description": "Small synthetic smoke dataset; not representative of production prevalence.",
+  "cases": [
+    {
+      "id": "email-basic",
+      "text": "Contact jane.doe@example.test",
+      "expected": [{ "type": "EMAIL", "value": "jane.doe@example.test" }]
+    },
+    {
+      "id": "phone-international",
+      "text": "Call +14155552671",
+      "expected": [{ "type": "PHONE", "value": "14155552671" }]
+    },
+    {
+      "id": "pan-context",
+      "text": "PAN ABCPD1234F",
+      "expected": [{ "type": "PAN", "value": "ABCPD1234F" }]
+    },
+    {
+      "id": "aadhaar-checksum",
+      "text": "Aadhaar: 234567890124",
+      "expected": [{ "type": "AADHAAR", "value": "234567890124" }]
+    },
+    {
+      "id": "card-checksum",
+      "text": "Test card 4111111111111111",
+      "expected": [{ "type": "CARD", "value": "4111111111111111" }]
+    },
+    {
+      "id": "upi-context",
+      "text": "Pay alice@okaxis",
+      "expected": [{ "type": "UPI", "value": "alice@okaxis" }]
+    },
+    {
+      "id": "ifsc-context",
+      "text": "IFSC HDFC0001234",
+      "expected": [{ "type": "IFSC", "value": "HDFC0001234" }]
+    },
+    {
+      "id": "account-context",
+      "text": "Account number 123456789012",
+      "expected": [{ "type": "BANK_ACCOUNT", "value": "123456789012" }]
+    },
+    {
+      "id": "passport-context",
+      "text": "Passport N12345678",
+      "expected": [{ "type": "PASSPORT", "value": "N12345678" }]
+    },
+    {
+      "id": "voter-context",
+      "text": "Voter ID ABC1234567",
+      "expected": [{ "type": "VOTER_ID", "value": "ABC1234567" }]
+    },
+    {
+      "id": "license-context",
+      "text": "Driving license MH12 20191234567",
+      "expected": [{ "type": "DRIVING_LICENSE", "value": "MH12 20191234567" }]
+    },
+    {
+      "id": "gstin-checksum",
+      "text": "GSTIN 27ABCDE1234F1Z0",
+      "expected": [{ "type": "GSTIN", "value": "27ABCDE1234F1Z0" }]
+    },
+    {
+      "id": "dob-context",
+      "text": "DOB: 1992-02-29",
+      "expected": [{ "type": "DOB", "value": "1992-02-29" }]
+    },
+    {
+      "id": "credential",
+      "text": "Token ghp_abcdefghijklmnopqrstuvwxyz1234567890",
+      "expected": [
+        {
+          "type": "SECRET",
+          "value": "ghp_abcdefghijklmnopqrstuvwxyz1234567890"
+        }
+      ]
+    },
+    {
+      "id": "ip-opt-in",
+      "text": "Connect to 192.168.1.10",
+      "options": { "includeIp": true },
+      "expected": [{ "type": "IP", "value": "192.168.1.10" }]
+    },
+    {
+      "id": "name-context",
+      "text": "Full name: Ada Lovelace",
+      "options": { "includeNamesAndAddresses": true },
+      "expected": [{ "type": "NAME", "value": "Ada Lovelace" }]
+    },
+    {
+      "id": "address-context",
+      "text": "Home address: 10 Downing Street, London",
+      "options": { "includeNamesAndAddresses": true },
+      "expected": [{ "type": "ADDRESS", "value": "10 Downing Street, London" }]
+    },
+    {
+      "id": "near-miss-invalid-card",
+      "text": "Order 4111111111111112",
+      "expected": []
+    },
+    {
+      "id": "near-miss-malformed-email",
+      "text": "Contact jane..doe@example.test",
+      "expected": []
+    },
+    {
+      "id": "near-miss-context-free-name",
+      "text": "Ada Lovelace discussed a result",
+      "expected": []
+    }
+  ]
+}

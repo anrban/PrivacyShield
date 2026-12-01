@@ -11,6 +11,7 @@ export function detectAadhaar(input: DetectorInput) {
       const context = findContext(text, sequence.start, sequence.end, [
         "aadhaar",
         "aadhar",
+        "adhar",
         "uidai",
         "uid",
       ]);

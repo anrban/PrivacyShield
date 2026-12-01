@@ -17,8 +17,13 @@ import {
 } from "./settings";
 import { siteForHost } from "./sites";
 
+const BROAD_SITE_ORIGINS = ["http://*/*", "https://*/*"];
 const protectionToggle =
   document.querySelector<HTMLInputElement>("#protection-toggle");
+const protectionLabel =
+  document.querySelector<HTMLElement>("#protection-label");
+const broadAccessNote =
+  document.querySelector<HTMLElement>("#broad-access-note");
 const modeSelect = document.querySelector<HTMLSelectElement>("#mode");
 const sanitizeButton =
   document.querySelector<HTMLButtonElement>("#sanitize-page");
@@ -41,6 +46,7 @@ const status = document.querySelector<HTMLElement>("#status");
 let settings: PrivacyShieldSettings = defaultSettings();
 let settingsReady = false;
 let currentSite: ReturnType<typeof siteForHost>;
+let currentHost: string | undefined;
 let activeTabId: number | undefined;
 let imageJob: ImageRedactionJob | undefined;
 let imageObjectUrl: string | undefined;
@@ -64,7 +70,11 @@ async function initialize(): Promise<void> {
     activeTabId = tab?.id;
     if (tab?.url) {
       try {
-        currentSite = siteForHost(new URL(tab.url).hostname);
+        const url = new URL(tab.url);
+        if (url.protocol === "http:" || url.protocol === "https:") {
+          currentHost = url.hostname.toLowerCase();
+          currentSite = siteForHost(currentHost);
+        }
       } catch {
         currentSite = undefined;
       }
@@ -73,13 +83,30 @@ async function initialize(): Promise<void> {
     if (siteName) {
       siteName.textContent = currentSite
         ? `Site: ${currentSite.id}`
-        : "This page is not a supported site.";
+        : currentHost
+          ? `Site: ${currentHost} · generic prompt detection`
+          : "Open an HTTP(S) page to configure protection.";
+    }
+    if (protectionLabel) {
+      protectionLabel.textContent = currentSite
+        ? "Protect this site"
+        : "Protect prompt fields on all websites";
+    }
+    if (broadAccessNote) {
+      broadAccessNote.hidden = !currentHost || Boolean(currentSite);
     }
     if (protectionToggle) {
-      protectionToggle.checked = currentSite
-        ? settings.sites[currentSite.id]
-        : false;
-      protectionToggle.disabled = !currentSite;
+      if (currentSite?.id) {
+        protectionToggle.checked = settings.sites[currentSite.id];
+      } else if (currentHost) {
+        const hasBroadAccess = await chrome.permissions.contains({
+          origins: BROAD_SITE_ORIGINS,
+        });
+        protectionToggle.checked = settings.protectAllSites && hasBroadAccess;
+      } else {
+        protectionToggle.checked = false;
+      }
+      protectionToggle.disabled = !currentSite && !currentHost;
     }
     if (modeSelect) modeSelect.value = settings.mode;
     if (sanitizeButton) sanitizeButton.disabled = activeTabId === undefined;
@@ -94,18 +121,84 @@ async function initialize(): Promise<void> {
   }
 }
 
-protectionToggle?.addEventListener("change", () => {
-  if (!currentSite) return;
-  settings.sites[currentSite.id] = protectionToggle.checked;
-  void saveSettings(settings)
-    .then(() =>
+protectionToggle?.addEventListener("change", async () => {
+  if (currentSite?.id) {
+    settings.sites[currentSite.id] = protectionToggle.checked;
+    try {
+      await saveSettings(settings);
       setStatus(
         protectionToggle.checked
           ? "Protection enabled for this site."
           : "Protection paused for this site.",
-      ),
-    )
-    .catch(() => setStatus("Could not save this preference."));
+      );
+    } catch {
+      setStatus("Could not save this preference.");
+    }
+    return;
+  }
+  if (!currentHost) return;
+
+  if (protectionToggle.checked) {
+    let granted = false;
+    try {
+      granted = await chrome.permissions.request({
+        origins: BROAD_SITE_ORIGINS,
+      });
+      if (!granted) {
+        protectionToggle.checked = false;
+        setStatus("Chrome site access was not granted; protection is off.");
+        return;
+      }
+      settings.protectAllSites = true;
+      await saveSettings(settings);
+      setStatus(
+        "Enabled for browser prompt fields. Refresh this page to start.",
+      );
+    } catch {
+      settings.protectAllSites = false;
+      protectionToggle.checked = false;
+      let siteAccessMayRemain = false;
+      if (granted) {
+        try {
+          siteAccessMayRemain = !(await chrome.permissions.remove({
+            origins: BROAD_SITE_ORIGINS,
+          }));
+        } catch {
+          siteAccessMayRemain = true;
+        }
+      }
+      setStatus(
+        siteAccessMayRemain
+          ? "Could not enable protection; Chrome site access may remain granted."
+          : "Could not enable broad site protection.",
+      );
+    }
+    return;
+  }
+
+  settings.protectAllSites = false;
+  try {
+    await saveSettings(settings);
+  } catch {
+    settings.protectAllSites = true;
+    protectionToggle.checked = true;
+    setStatus("Could not save the protection preference.");
+    return;
+  }
+  try {
+    const removed = await chrome.permissions.remove({
+      origins: BROAD_SITE_ORIGINS,
+    });
+    setStatus(
+      removed
+        ? "Broad site protection paused and site access removed."
+        : "Protection is paused, but Chrome site access could not be removed.",
+    );
+  } catch {
+    setStatus(
+      "Protection is paused, but Chrome site access could not be removed.",
+    );
+  }
 });
 
 modeSelect?.addEventListener("change", () => {

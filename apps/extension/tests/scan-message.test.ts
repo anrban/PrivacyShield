@@ -21,6 +21,19 @@ describe("local extension scan messaging", () => {
     expect(response).not.toHaveProperty("text");
   });
 
+  it("supports opt-in contextual name detection in worker scans", () => {
+    const response = handleScanMessage({
+      type: SCAN_REQUEST_TYPE,
+      requestId: 8,
+      text: "Name: Ada Lovelace",
+      options: { enabledEntities: ["NAME"] },
+    });
+
+    expect(response?.findings).toEqual([
+      expect.objectContaining({ type: "NAME", start: 6, end: 18 }),
+    ]);
+  });
+
   it("ignores malformed or unrelated messages", () => {
     expect(handleScanMessage({ type: "unrelated" })).toBeUndefined();
     expect(

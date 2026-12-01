@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#102a43" />
+    <link rel="stylesheet" href="/demo.css" />
+    <title>PrivacyShield — Fictional KYC Demo</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">Local-only demonstration</p>
+        <h1>Fictional KYC intake</h1>
+        <p>
+          Every identity below is fabricated. This page cancels submission and
+          never sends the prompt or form contents to the mock server.
+        </p>
+      </header>
+
+      <section class="notice" aria-label="Demo safety notice">
+        <strong>Synthetic data only.</strong>
+        <span>
+          The mock response endpoint returns a fixed message and receives no
+          user-entered content.
+        </span>
+      </section>
+
+      <section class="card">
+        <h2>Review message</h2>
+        <p>
+          Try enabling PrivacyShield for <code>localhost</code>, then send this
+          synthetic applicant summary. The extension should pause for review and
+          offer to mask detected values before the local page continues.
+        </p>
+        <form id="demo-form">
+          <label for="prompt">Synthetic prompt</label>
+          <textarea id="prompt" rows="9" spellcheck="false">
+Please review this fictional applicant:
+Name: Ada Lovelace
+Email: ada.lovelace@example.test
+PAN: ABCPD1234F
+Aadhaar: 234567890124
+Home address: 10 Downing Street, London
+Account number: 123456789012</textarea>
+          <button type="submit">Review with local mock</button>
+        </form>
+        <p id="result" role="status" aria-live="polite">
+          No submission has been made.
+        </p>
+      </section>
+
+      <section class="card details">
+        <h2>What this demo demonstrates</h2>
+        <ul>
+          <li>Prompt scanning and review before a local page action.</li>
+          <li>Contextual name/address heuristics when explicitly enabled.</li>
+          <li>
+            A canned mock response fetched without sending prompt content.
+          </li>
+          <li>No account, external model, analytics, or telemetry.</li>
+        </ul>
+      </section>
+
+      <footer>
+        <span>Mock server binds to 127.0.0.1 only.</span>
+        <span>Never use real applicant information in this demo.</span>
+      </footer>
+    </main>
+    <script type="module" src="/demo.js"></script>
+  </body>
+</html>

@@ -49,6 +49,8 @@ docs/                Architecture, threat model, and demo guide
    and pathological-input checks.
 9. **Demo and final polish:** fake KYC demo, documentation, URL audit, and
    release checklist.
+10. **Opt-in browser AI coverage:** optional HTTP/HTTPS host permissions,
+    generic prompt-field detection, onboarding, and permission/selector tests.
 
 ## Phase 0: Scaffold and tooling
 
@@ -141,6 +143,18 @@ performance, and add pathological-input tests and device benchmark guidance.
 
 Create fake-only demo data, a local mock server, demo/threat/architecture docs,
 and a final built-URL audit and release checklist.
+
+## Phase 10: Opt-in browser AI coverage
+
+Keep the existing configured AI sites enabled by their current per-site
+settings. Add an explicit opt-in that requests optional HTTP/HTTPS site access,
+then inspect only fields whose accessible labels or nearby form metadata look
+like AI prompts. Keep generic network-request interception disabled and explain
+that native apps and websites with unrecognized page structures are unsupported.
+
+**Acceptance:** broad host access is absent from required permissions, the
+popup discloses the request before enabling it, generic prompt heuristics avoid
+ordinary unlabeled/search/email fields, and extension tests/build pass.
 
 ## Priority and fallback
 

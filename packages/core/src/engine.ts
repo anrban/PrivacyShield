@@ -7,6 +7,7 @@ import { detectEmail } from "./detectors/email.js";
 import { detectGstin } from "./detectors/gstin.js";
 import { detectIfsc } from "./detectors/ifsc.js";
 import { detectIp } from "./detectors/ip.js";
+import { detectNamesAndAddresses } from "./detectors/ner-heuristics.js";
 import {
   findDigitSequences,
   normalizeText,
@@ -39,6 +40,8 @@ const PRIORITY: Record<EntityType, number> = {
   DRIVING_LICENSE: 80,
   BANK_ACCOUNT: 78,
   DOB: 75,
+  NAME: 65,
+  ADDRESS: 78,
   UPI: 70,
   EMAIL: 70,
   IFSC: 65,
@@ -82,6 +85,12 @@ export function scan(text: string, options: ScanOptions = {}): Finding[] {
     candidates.push(...detector(input));
   }
   if (options.includeIp === true) candidates.push(...detectIp(input));
+  if (
+    options.includeNamesAndAddresses === true ||
+    (filterByEntity && (enabled.has("NAME") || enabled.has("ADDRESS")))
+  ) {
+    candidates.push(...detectNamesAndAddresses(input));
+  }
 
   const filtered = candidates.filter(
     (finding) =>
@@ -97,7 +106,45 @@ export async function redact(
   options: RedactOptions = {},
 ): Promise<RedactResult> {
   const started = Date.now();
-  const findings = scan(text, options);
+  let findings = scan(text, options);
+  if (options.mode === "deep" && options.nerAdapter) {
+    const candidates = await options.nerAdapter.recognize(text);
+    const enabled = options.enabledEntities
+      ? new Set(options.enabledEntities)
+      : undefined;
+    const adapterFindings = candidates.map((candidate) => {
+      if (
+        (candidate.type !== "NAME" && candidate.type !== "ADDRESS") ||
+        !Number.isSafeInteger(candidate.start) ||
+        !Number.isSafeInteger(candidate.end) ||
+        candidate.start < 0 ||
+        candidate.end > text.length ||
+        candidate.start >= candidate.end ||
+        !Number.isFinite(candidate.confidence) ||
+        candidate.confidence < 0 ||
+        candidate.confidence > 1
+      ) {
+        throw new RangeError("NER adapter returned an invalid finding");
+      }
+      return candidate;
+    });
+    const acceptedFindings = adapterFindings
+      .filter(
+        (candidate) => enabled === undefined || enabled.has(candidate.type),
+      )
+      .map((candidate) => ({
+        ...candidate,
+        validator: "local-ner-adapter",
+        severity:
+          candidate.type === "ADDRESS"
+            ? ("high" as const)
+            : ("medium" as const),
+      }))
+      .filter(
+        (candidate) => candidate.confidence >= (options.threshold ?? 0.68),
+      );
+    findings = resolveOverlaps([...findings, ...acceptedFindings]);
+  }
   const maskStyle = options.maskStyle ?? "full";
   const sanitized = applyMasking(
     text,

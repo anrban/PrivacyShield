@@ -1,9 +1,44 @@
 import type { SiteId } from "./settings";
 
 export interface SiteConfig {
-  id: SiteId;
+  id?: SiteId;
+  generic?: boolean;
   inputSelectors: readonly string[];
   sendButtonSelectors: readonly string[];
+}
+
+export const GENERIC_SITE: SiteConfig = {
+  generic: true,
+  inputSelectors: [
+    "textarea[placeholder]",
+    "textarea[aria-label]",
+    'input[type="text"][placeholder]',
+    'input[type="search"][placeholder]',
+    '[contenteditable="true"][role="textbox"]',
+    '[contenteditable="true"][aria-label]',
+    '[contenteditable="true"][data-placeholder]',
+  ],
+  sendButtonSelectors: [
+    'button[aria-label*="send" i]',
+    '[role="button"][aria-label*="send" i]',
+    'button[data-testid*="send" i]',
+    'button[type="submit"]',
+  ],
+};
+
+export function isPromptFieldContext(values: readonly string[]): boolean {
+  if (
+    values.some((value) =>
+      /\b(email|password|username|search|telephone|phone|otp)\b/i.test(value),
+    )
+  ) {
+    return false;
+  }
+  return values.some((value) =>
+    /(?:^|[\s_-])(prompt|message|ask|chat|question|assistant)(?:$|[\s_-])/i.test(
+      value,
+    ),
+  );
 }
 
 const configs: Record<SiteId, SiteConfig> = {

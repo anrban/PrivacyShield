@@ -15,7 +15,12 @@ import {
   loadSettings,
   parseSettings,
 } from "./settings";
-import { siteForHost, type SiteConfig } from "./sites";
+import {
+  GENERIC_SITE,
+  isPromptFieldContext,
+  siteForHost,
+  type SiteConfig,
+} from "./sites";
 import {
   insertTextAtSelection,
   readTextFromInput,
@@ -36,10 +41,7 @@ import {
   type NetworkSkippedMessage,
 } from "./network-protocol";
 
-const site = siteForHost(location.hostname);
-if (site) {
-  initializeContentProtection(site);
-}
+initializeContentProtection(siteForHost(location.hostname) ?? GENERIC_SITE);
 
 interface QueuedPaste {
   input: TextInputElement;
@@ -89,11 +91,16 @@ function initializeContentProtection(site: SiteConfig): void {
     return getScanner().scan(text, options);
   };
 
+  const isSiteEnabled = (): boolean =>
+    settingsReady &&
+    (site.id ? settings.sites[site.id] : settings.protectAllSites);
+
   const updateBadge = (message?: string): void => {
     ui.updateBadge(
-      settingsReady && settings.sites[site.id],
+      isSiteEnabled(),
       maskedThisSession,
       message,
+      site.id !== undefined || isSiteEnabled(),
     );
   };
 
@@ -146,7 +153,7 @@ function initializeContentProtection(site: SiteConfig): void {
       {
         channel: NETWORK_BRIDGE_CHANNEL,
         type: "config",
-        enabled: settingsReady && settings.sites[site.id],
+        enabled: site.id !== undefined && isSiteEnabled(),
       },
       location.origin,
     );
@@ -166,6 +173,7 @@ function initializeContentProtection(site: SiteConfig): void {
   };
 
   const handleNetworkMessage = (event: MessageEvent<unknown>): void => {
+    if (!site.id) return;
     if (event.source !== window || event.origin !== location.origin) return;
     if (
       !isRecord(event.data) ||
@@ -194,9 +202,10 @@ function initializeContentProtection(site: SiteConfig): void {
   const inspectAndReply = async (
     request: NetworkInspectMessage,
   ): Promise<void> => {
+    if (!site.id) return;
     if (
       !settingsReady ||
-      !settings.sites[site.id] ||
+      !isSiteEnabled() ||
       request.site !== site.id ||
       request.body.length > MAX_NETWORK_BODY_CHARS ||
       pendingNetworkInspections >= 4
@@ -324,8 +333,6 @@ function initializeContentProtection(site: SiteConfig): void {
     updateBadge("Settings unavailable; message sending is paused.");
     return false;
   };
-
-  const isSiteEnabled = (): boolean => settingsReady && settings.sites[site.id];
 
   const handleKeydown = (event: KeyboardEvent): void => {
     if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
@@ -538,7 +545,7 @@ function initializeContentProtection(site: SiteConfig): void {
       const input = target.matches(selector)
         ? target
         : target.closest(selector);
-      if (input && isTextInput(input)) return input;
+      if (input && isTextInput(input) && isPromptInput(input)) return input;
     }
     return null;
   }
@@ -547,7 +554,13 @@ function initializeContentProtection(site: SiteConfig): void {
     for (const selector of site.inputSelectors) {
       const candidates = document.querySelectorAll(selector);
       for (const candidate of candidates) {
-        if (isTextInput(candidate) && isVisible(candidate)) return candidate;
+        if (
+          isTextInput(candidate) &&
+          isVisible(candidate) &&
+          isPromptInput(candidate)
+        ) {
+          return candidate;
+        }
       }
     }
     return null;
@@ -585,6 +598,26 @@ function initializeContentProtection(site: SiteConfig): void {
     );
   }
 
+  function isPromptInput(input: TextInputElement): boolean {
+    if (!site.generic) return true;
+    const form = input.closest("form");
+    const context = [input, form, input.parentElement].flatMap((element) =>
+      element
+        ? [
+            "aria-label",
+            "placeholder",
+            "data-placeholder",
+            "title",
+            "name",
+            "id",
+            "class",
+            "data-testid",
+          ].map((attribute) => element.getAttribute(attribute) ?? "")
+        : [],
+    );
+    return isPromptFieldContext(context);
+  }
+
   function isVisible(element: Element): boolean {
     return element.getClientRects().length > 0;
   }
@@ -592,6 +625,7 @@ function initializeContentProtection(site: SiteConfig): void {
   function createPageUi() {
     const host = document.createElement("div");
     host.setAttribute("data-privacyshield-ui", "true");
+    host.hidden = true;
     const shadow = host.attachShadow({ mode: "closed" });
     const style = document.createElement("style");
     style.textContent = `
@@ -644,7 +678,9 @@ function initializeContentProtection(site: SiteConfig): void {
       enabled: boolean,
       count: number,
       message?: string,
+      visible = true,
     ): void => {
+      host.hidden = !visible;
       badge.textContent = enabled
         ? `Protected · ${count} item(s) masked`
         : "Protection paused";

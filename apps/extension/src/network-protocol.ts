@@ -161,6 +161,8 @@ const ENTITY_TYPE_SET = new Set<EntityType>([
   "DRIVING_LICENSE",
   "GSTIN",
   "DOB",
+  "NAME",
+  "ADDRESS",
   "SECRET",
   "IP",
 ]);
