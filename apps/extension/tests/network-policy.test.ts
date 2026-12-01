@@ -25,6 +25,30 @@ describe("outgoing network inspection policy", () => {
     );
   });
 
+  it("allows a cold-start scan to finish before applying the default timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      const delayedScan = inspectNetworkBody(
+        body,
+        "strict",
+        "full",
+        options,
+        () =>
+          new Promise((resolve) => {
+            setTimeout(() => resolve(scan(body, options)), 500);
+          }),
+      );
+
+      await vi.advanceTimersByTimeAsync(500);
+      const result = await delayedScan;
+
+      expect(result.outcome).toBe("masked");
+      expect(result.body).not.toContain("private.person@example.test");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each([
     ["warn", "warned"],
     ["audit", "audited"],
