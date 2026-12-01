@@ -20,6 +20,8 @@ export const ENTITY_TYPES: readonly EntityType[] = [
   "DRIVING_LICENSE",
   "GSTIN",
   "DOB",
+  "NAME",
+  "ADDRESS",
   "SECRET",
   "IP",
 ];
@@ -36,6 +38,7 @@ export type ProtectionMode = "auto" | ProcessingMode;
 
 export interface PrivacyShieldSettings {
   sites: Record<SiteId, boolean>;
+  protectAllSites: boolean;
   mode: ProtectionMode;
   networkMode: NetworkMode;
   maskStyle: MaskStyle;
@@ -66,6 +69,7 @@ export function defaultSettings(): PrivacyShieldSettings {
       perplexity: true,
       localhost: true,
     },
+    protectAllSites: false,
     mode: "auto",
     networkMode: "strict",
     maskStyle: "partial",
@@ -74,6 +78,8 @@ export function defaultSettings(): PrivacyShieldSettings {
         ENTITY_TYPES.map((type) => [type, true]),
       ) as Record<EntityType, boolean>),
       IP: false,
+      NAME: false,
+      ADDRESS: false,
     },
     threshold: 0.68,
   };
@@ -124,7 +130,18 @@ export function parseSettings(value: unknown): PrivacyShieldSettings {
       ? value.threshold
       : defaults.threshold;
 
-  return { sites, mode, networkMode, maskStyle, entities, threshold };
+  return {
+    sites,
+    protectAllSites:
+      typeof value.protectAllSites === "boolean"
+        ? value.protectAllSites
+        : defaults.protectAllSites,
+    mode,
+    networkMode,
+    maskStyle,
+    entities,
+    threshold,
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

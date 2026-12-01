@@ -41,7 +41,20 @@ metadata-only audit exports. Balanced detects faces; Deep also runs local
 English OCR. The service worker precaches the app shell and caches vision
 assets locally on first use for later offline image scans. Android's share
 target accepts text and PNG/JPEG/WebP files; shared content is passed to the
-page in memory and is not stored.
+page in memory and is not stored. To hide a complete Aadhaar, PAN card, or
+passport, drag over the full document in the source preview; the selected
+rectangle is blacked out in addition to automatic face/text masks. You can
+also choose **Mask entire image**. Manual masking works in Fast mode and stays
+on-device.
+
+The extension protects ChatGPT, Claude, Gemini, and Perplexity by default.
+For other browser-based AI sites, open the extension popup and enable
+**Protect prompt fields on all websites**. Chrome will ask for optional access
+to HTTP/HTTPS sites; this is off by default. When enabled, the extension uses
+local field-label heuristics to find likely prompt boxes and scans only those
+fields. Refresh the current page after granting access. Coverage depends on
+each site's page structure, and native desktop/mobile AI apps are not accessible
+to a browser extension.
 
 The extension's Network firewall setting applies to string-bodied POST, PUT,
 and PATCH requests made with `fetch` or `XMLHttpRequest` to supported AI
@@ -60,8 +73,20 @@ Binary/streaming requests and traffic sent through APIs outside the guarded
 The shared TypeScript core exports `scan(text, options)` and `redact(text,
 options)`. It currently detects checksum-validated Aadhaar and payment cards,
 PAN, email, phone, UPI, IFSC, contextual bank/passport/voter/license/GSTIN/DOB
-values, credentials, and opt-in IP addresses. `redact` supports full, partial,
-and per-run token masks; token values remain in memory only.
+values, credentials, and opt-in IP addresses. Optional, context-labeled name
+and street-address heuristics are available through
+`includeNamesAndAddresses`; they are disabled by default because heuristics can
+produce false positives. A pluggable asynchronous `NerAdapter` can add
+model-backed `NAME`/`ADDRESS` findings only in Deep mode. No NER model is
+bundled; adapters must run locally and should delegate heavy inference to a
+worker.
+
+`redact` supports full, partial, and token masks. By default, each call creates
+a fresh in-memory token vault. Pass an `InMemoryTokenVault` to retain
+session-scoped mappings and call `restoreTokens` only when intentionally
+restoring a result. The PWA offers this as an explicit action; its mappings use
+a random session namespace and are cleared when the page closes or the vault
+is cleared. Token values are never included in audit records or exports.
 
 ```ts
 import { redact, scan } from "@privacyshield/core";
@@ -82,5 +107,15 @@ npm run build
 npm run redact:file -- ./sample.txt
 ```
 
+Run the synthetic detection evaluation with `npm run evaluate`. It prints
+precision/recall/F1 and local throughput for a small fake-only dataset; see
+`docs/performance.md` for how to interpret it and profile on devices.
+
+Run `npm run demo` and open `http://localhost:4175` for the synthetic KYC
+walkthrough. It serves only on loopback and never sends the prompt contents.
+After a production build, `npm run audit:build` checks built HTML, CSS,
+JavaScript module/worker references, and application manifests for missing or
+non-local assets. See `docs/demo-guide.md`, `docs/architecture.md`,
+`docs/threat-model.md`, and `docs/release-checklist.md`.
+
 See `BUILD_PLAN.md` for the phased implementation and `PROGRESS.md` for status.
-Optional NER, evaluation, and the demo kit remain for later phases.

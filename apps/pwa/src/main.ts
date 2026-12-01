@@ -1,9 +1,12 @@
 import {
   buildAuditRecord,
   detectTier,
+  InMemoryTokenVault,
   redact,
+  restoreTokens,
   version as coreVersion,
   type AuditRecord,
+  type ImageBox,
   type MaskStyle,
   type ProcessingMode,
 } from "@privacyshield/core";
@@ -22,6 +25,7 @@ byId("version-footer").textContent = coreVersion;
 const modeSelect = byId<HTMLSelectElement>("mode");
 const maskStyleSelect = byId<HTMLSelectElement>("mask-style");
 const tierDescription = byId("tier-description");
+const includeNamesCheckbox = byId<HTMLInputElement>("include-names");
 const status = byId("status");
 const inputText = byId<HTMLTextAreaElement>("input-text");
 const outputText = byId<HTMLTextAreaElement>("output-text");
@@ -29,8 +33,20 @@ const textStatus = byId("text-status");
 const redactTextButton = byId<HTMLButtonElement>("redact-text");
 const copyTextButton = byId<HTMLButtonElement>("copy-text");
 const clearTextButton = byId<HTMLButtonElement>("clear-text");
+const restoreTokensButton = byId<HTMLButtonElement>("restore-tokens");
+const clearTokenVaultButton = byId<HTMLButtonElement>("clear-token-vault");
+const tokenStatus = byId("token-status");
 const imageInput = byId<HTMLInputElement>("image-file");
 const imageName = byId("image-name");
+const imageSelection = byId("image-selection");
+const sourcePreview = byId<HTMLImageElement>("image-source-preview");
+const selectionSurface = byId<HTMLDivElement>("selection-surface");
+const selectionBox = byId<HTMLDivElement>("selection-box");
+const selectionStatus = byId("selection-status");
+const maskEntireImageButton = byId<HTMLButtonElement>("mask-entire-image");
+const clearImageSelectionButton = byId<HTMLButtonElement>(
+  "clear-image-selection",
+);
 const processImageButton = byId<HTMLButtonElement>("process-image");
 const cancelImageButton = byId<HTMLButtonElement>("cancel-image");
 const imageStatus = byId("image-status");
@@ -46,9 +62,13 @@ const offlineStatus = byId("offline-status");
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_SHARE_TEXT_LENGTH = 1_000_000;
 const audits: AuditRecord[] = [];
+const tokenVault = new InMemoryTokenVault(crypto.randomUUID().slice(0, 8));
 let selectedImage: File | undefined;
 let imageJob: ImageRedactionJob | undefined;
 let imageObjectUrl: string | undefined;
+let sourceObjectUrl: string | undefined;
+let manualRegion: ImageBox | undefined;
+let selectionStart: { left: number; top: number } | undefined;
 
 function setStatus(message: string): void {
   status.textContent = message;
@@ -117,9 +137,16 @@ redactTextButton.addEventListener("click", async () => {
       maskStyle: maskStyle(),
       mode,
       source: "text",
+      includeNamesAndAddresses: includeNamesCheckbox.checked,
+      tokenVault,
     });
     outputText.value = result.sanitized;
     copyTextButton.disabled = false;
+    restoreTokensButton.disabled = maskStyle() !== "token";
+    tokenStatus.textContent =
+      maskStyle() === "token"
+        ? "Tokens can be restored while this page remains open and the vault is not cleared."
+        : "Reversible token mappings exist only in this page's memory.";
     appendAudit(result.audit);
     textStatus.textContent = `${result.findings.length} finding(s): ${summaryText(result.audit.summary)}.`;
   } catch {
@@ -147,13 +174,71 @@ clearTextButton.addEventListener("click", () => {
   outputText.value = "";
   copyTextButton.disabled = true;
   textStatus.textContent = "";
+  restoreTokensButton.disabled = true;
+});
+
+restoreTokensButton.addEventListener("click", () => {
+  outputText.value = restoreTokens(outputText.value, tokenVault);
+  restoreTokensButton.disabled = true;
+  tokenStatus.textContent =
+    "Known session tokens were restored locally. The token vault remains in memory until cleared or this page is closed.";
+});
+
+clearTokenVaultButton.addEventListener("click", () => {
+  tokenVault.clear();
+  restoreTokensButton.disabled = true;
+  tokenStatus.textContent =
+    "Token mappings cleared from memory. Existing tokens can no longer be restored.";
 });
 
 imageInput.addEventListener("change", () => {
-  clearImageResult();
-  selectedImage = imageInput.files?.[0];
-  imageName.textContent = selectedImage?.name ?? "No image selected.";
-  imageStatus.textContent = "";
+  setSelectedImage(imageInput.files?.[0]);
+});
+
+selectionSurface.addEventListener("pointerdown", (event) => {
+  const point = selectionPoint(event);
+  if (!point || processImageButton.disabled) return;
+  event.preventDefault();
+  selectionStart = point;
+  setManualRegion(undefined);
+  selectionSurface.setPointerCapture?.(event.pointerId);
+});
+
+selectionSurface.addEventListener("pointermove", (event) => {
+  if (!selectionStart) return;
+  const point = selectionPoint(event);
+  if (point) renderSelectionBox(boxFromPoints(selectionStart, point));
+});
+
+selectionSurface.addEventListener("pointerup", (event) => {
+  if (!selectionStart) return;
+  const point = selectionPoint(event);
+  const region = point ? boxFromPoints(selectionStart, point) : undefined;
+  selectionStart = undefined;
+  setManualRegion(
+    region && region.width >= 2 && region.height >= 2 ? region : undefined,
+  );
+});
+
+selectionSurface.addEventListener("pointercancel", () => {
+  selectionStart = undefined;
+  setManualRegion(undefined);
+});
+
+selectionSurface.addEventListener("keydown", (event) => {
+  if (
+    (event.key !== "Enter" && event.key !== " ") ||
+    processImageButton.disabled
+  ) {
+    return;
+  }
+  event.preventDefault();
+  selectWholeImageRegion();
+});
+
+maskEntireImageButton.addEventListener("click", selectWholeImageRegion);
+clearImageSelectionButton.addEventListener("click", () => {
+  setManualRegion(undefined);
 });
 
 processImageButton.addEventListener("click", () => {
@@ -161,19 +246,20 @@ processImageButton.addEventListener("click", () => {
     imageStatus.textContent = "Choose an image first.";
     return;
   }
-  void redactImage(selectedImage);
+  void redactImage(selectedImage, manualRegion ? [manualRegion] : []);
 });
 
 cancelImageButton.addEventListener("click", () => {
   imageJob?.cancel();
   imageJob = undefined;
-  cancelImageButton.hidden = true;
-  processImageButton.disabled = false;
-  imageInput.disabled = false;
+  setImageControlsDisabled(false);
   imageStatus.textContent = "Image processing cancelled.";
 });
 
-async function redactImage(file: File): Promise<void> {
+async function redactImage(
+  file: File,
+  manualRegions: readonly ImageBox[] = [],
+): Promise<void> {
   if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
     imageStatus.textContent = "Choose a PNG, JPEG, or WebP image.";
     return;
@@ -184,15 +270,13 @@ async function redactImage(file: File): Promise<void> {
   }
 
   const mode = processingMode();
-  if (mode === "fast") {
+  if (mode === "fast" && manualRegions.length === 0) {
     imageStatus.textContent =
-      "Fast mode skips image analysis. Choose Balanced or Deep.";
+      "Fast mode skips automatic image analysis. Select an area to mask or choose Balanced or Deep.";
     return;
   }
 
-  processImageButton.disabled = true;
-  imageInput.disabled = true;
-  cancelImageButton.hidden = false;
+  setImageControlsDisabled(true);
   clearImageResult();
   imageStatus.textContent = "Preparing local image scan…";
   imageJob?.cancel();
@@ -202,6 +286,7 @@ async function redactImage(file: File): Promise<void> {
     {
       threshold: 0.68,
       includeIp: false,
+      includeNamesAndAddresses: includeNamesCheckbox.checked,
     },
     {
       modelBasePath: "/models/",
@@ -218,6 +303,7 @@ async function redactImage(file: File): Promise<void> {
       }[stage];
       imageStatus.textContent = `${label}… ${percent}%`;
     },
+    manualRegions,
   );
   imageJob = job;
   const started = Date.now();
@@ -233,11 +319,24 @@ async function redactImage(file: File): Promise<void> {
     downloadImage.download = redactedFileName(file.name);
     downloadImage.hidden = false;
 
-    const textSummary =
-      mode === "deep"
-        ? `${result.plan.sensitiveTextCount} sensitive text region(s)`
-        : "OCR skipped in Balanced mode";
-    imageStatus.textContent = `${result.plan.faceCount} face(s) masked; ${textSummary}.`;
+    const summary: string[] = [];
+    if (mode !== "fast") {
+      summary.push(`${result.plan.faceCount} face(s) masked`);
+    }
+    if (mode === "deep") {
+      summary.push(
+        `${result.plan.sensitiveTextCount} sensitive text region(s) masked`,
+      );
+    } else if (mode === "balanced") {
+      summary.push("OCR skipped in Balanced mode");
+    }
+    const manualCount = result.plan.regions.filter(
+      (region) => region.kind === "manual",
+    ).length;
+    if (manualCount) {
+      summary.push(`${manualCount} selected area(s) fully masked`);
+    }
+    imageStatus.textContent = `${summary.join("; ")}.`;
     try {
       const audit = await buildAuditRecord([], {
         originalText: "",
@@ -259,9 +358,7 @@ async function redactImage(file: File): Promise<void> {
         : "Image processing failed locally. If this is the first image scan, connect once to cache the local models.";
   } finally {
     if (imageJob === job) imageJob = undefined;
-    cancelImageButton.hidden = true;
-    processImageButton.disabled = false;
-    imageInput.disabled = false;
+    setImageControlsDisabled(false);
   }
 }
 
@@ -277,6 +374,136 @@ function clearImageResult(): void {
   imagePreview.hidden = true;
   downloadImage.removeAttribute("href");
   downloadImage.hidden = true;
+}
+
+function setSelectedImage(file?: File, clearInput = false): void {
+  clearImageResult();
+  clearSelectionPreview();
+  selectedImage = undefined;
+  if (clearInput) imageInput.value = "";
+  if (!file) {
+    imageName.textContent = "No image selected.";
+    imageStatus.textContent = "";
+    return;
+  }
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+    imageName.textContent = "No image selected.";
+    imageStatus.textContent = "Choose a PNG, JPEG, or WebP image.";
+    return;
+  }
+  if (file.size === 0 || file.size > MAX_IMAGE_BYTES) {
+    imageName.textContent = "No image selected.";
+    imageStatus.textContent = "Image must be smaller than 20 MB.";
+    return;
+  }
+
+  selectedImage = file;
+  imageName.textContent = file.name || "Shared image";
+  imageSelection.hidden = false;
+  imageStatus.textContent = "Ready to process locally.";
+  sourcePreview.onload = () => {
+    if (selectedImage !== file) return;
+    selectionStatus.textContent = "No manual region selected.";
+  };
+  sourcePreview.onerror = () => {
+    if (selectedImage !== file) return;
+    imageStatus.textContent =
+      "The image preview could not be loaded. Automatic local redaction is still available.";
+  };
+  try {
+    sourceObjectUrl = URL.createObjectURL(file);
+    sourcePreview.src = sourceObjectUrl;
+  } catch {
+    imageSelection.hidden = true;
+    imageStatus.textContent =
+      "The image preview is unavailable. Automatic local redaction is still available.";
+  }
+}
+
+function clearSelectionPreview(): void {
+  if (sourceObjectUrl) URL.revokeObjectURL(sourceObjectUrl);
+  sourceObjectUrl = undefined;
+  sourcePreview.onload = null;
+  sourcePreview.onerror = null;
+  sourcePreview.removeAttribute("src");
+  imageSelection.hidden = true;
+  selectionStart = undefined;
+  setManualRegion(undefined);
+}
+
+function selectWholeImageRegion(): void {
+  const width = sourcePreview.naturalWidth;
+  const height = sourcePreview.naturalHeight;
+  if (width > 0 && height > 0) {
+    setManualRegion({ left: 0, top: 0, width, height });
+  }
+}
+
+function selectionPoint(
+  event: PointerEvent,
+): { left: number; top: number } | undefined {
+  const rect = selectionSurface.getBoundingClientRect();
+  const width = sourcePreview.naturalWidth;
+  const height = sourcePreview.naturalHeight;
+  if (rect.width <= 0 || rect.height <= 0 || width <= 0 || height <= 0) {
+    return undefined;
+  }
+  return {
+    left: Math.max(
+      0,
+      Math.min(width, ((event.clientX - rect.left) / rect.width) * width),
+    ),
+    top: Math.max(
+      0,
+      Math.min(height, ((event.clientY - rect.top) / rect.height) * height),
+    ),
+  };
+}
+
+function boxFromPoints(
+  start: { left: number; top: number },
+  end: { left: number; top: number },
+): ImageBox {
+  const left = Math.min(start.left, end.left);
+  const top = Math.min(start.top, end.top);
+  return {
+    left,
+    top,
+    width: Math.abs(start.left - end.left),
+    height: Math.abs(start.top - end.top),
+  };
+}
+
+function renderSelectionBox(region?: ImageBox): void {
+  const width = sourcePreview.naturalWidth;
+  const height = sourcePreview.naturalHeight;
+  if (!region || width <= 0 || height <= 0) {
+    selectionBox.hidden = true;
+    return;
+  }
+  selectionBox.style.left = `${(region.left / width) * 100}%`;
+  selectionBox.style.top = `${(region.top / height) * 100}%`;
+  selectionBox.style.width = `${(region.width / width) * 100}%`;
+  selectionBox.style.height = `${(region.height / height) * 100}%`;
+  selectionBox.hidden = false;
+}
+
+function setManualRegion(region?: ImageBox): void {
+  manualRegion = region;
+  renderSelectionBox(region);
+  selectionSurface.setAttribute("aria-pressed", String(region !== undefined));
+  selectionStatus.textContent = region
+    ? "This selected area will be completely blacked out."
+    : "No manual region selected.";
+}
+
+function setImageControlsDisabled(disabled: boolean): void {
+  processImageButton.disabled = disabled;
+  imageInput.disabled = disabled;
+  cancelImageButton.hidden = !disabled;
+  maskEntireImageButton.disabled = disabled;
+  clearImageSelectionButton.disabled = disabled;
+  selectionSurface.setAttribute("aria-disabled", String(disabled));
 }
 
 function downloadBlob(blob: Blob, fileName: string): void {
@@ -339,26 +566,10 @@ function receiveShareMessage(event: MessageEvent<unknown>): void {
   if (files.length > 1) {
     imageStatus.textContent = "Share one image at a time.";
   } else if (files[0]) {
-    setSelectedImage(files[0]);
+    setSelectedImage(files[0], true);
     setStatus("Shared image is ready for local redaction.");
   }
   history.replaceState(null, "", location.pathname + location.hash);
-}
-
-function setSelectedImage(file: File): void {
-  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-    imageStatus.textContent = "Shared file is not a supported image.";
-    return;
-  }
-  if (file.size === 0 || file.size > MAX_IMAGE_BYTES) {
-    imageStatus.textContent = "Shared image must be smaller than 20 MB.";
-    return;
-  }
-  selectedImage = file;
-  clearImageResult();
-  imageInput.value = "";
-  imageName.textContent = file.name || "Shared image";
-  imageStatus.textContent = "Ready to process locally.";
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -47,6 +47,11 @@
         min-height: 1.5em;
         margin: 10px 0 0;
       }
+      #broad-access-note {
+        padding: 8px;
+        border-left: 3px solid #b45309;
+        background: #fff7ed;
+      }
       .secondary {
         background: transparent;
       }
@@ -75,10 +80,14 @@
     <main>
       <h1>PrivacyShield</h1>
       <p id="site-name">Checking this site…</p>
-      <label for="protection-toggle">
+      <label id="protection-label" for="protection-toggle">
         <input id="protection-toggle" type="checkbox" />
         Protect this site
       </label>
+      <p id="broad-access-note" hidden>
+        Enabling this requests access to all HTTP/HTTPS websites. PrivacyShield
+        scans only prompt-like fields, locally on this device.
+      </p>
       <label for="mode">Protection mode</label>
       <select id="mode">
         <option value="auto">Auto</option>

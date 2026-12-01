@@ -12,6 +12,8 @@ export type EntityType =
   | "DRIVING_LICENSE"
   | "GSTIN"
   | "DOB"
+  | "NAME"
+  | "ADDRESS"
   | "SECRET"
   | "IP";
 
@@ -33,6 +35,7 @@ export interface ScanOptions {
   threshold?: number;
   enabledEntities?: readonly EntityType[];
   includeIp?: boolean;
+  includeNamesAndAddresses?: boolean;
 }
 
 export interface RedactOptions extends ScanOptions {
@@ -40,6 +43,7 @@ export interface RedactOptions extends ScanOptions {
   tokenVault?: TokenVault;
   mode?: ProcessingMode;
   source?: AuditSource;
+  nerAdapter?: NerAdapter;
 }
 
 export interface RedactResult {
@@ -50,6 +54,18 @@ export interface RedactResult {
 
 export interface TokenVault {
   getOrCreate(type: EntityType, value: string): string;
+  getValue?(token: string): string | undefined;
+}
+
+export interface NerCandidate {
+  type: "NAME" | "ADDRESS";
+  start: number;
+  end: number;
+  confidence: number;
+}
+
+export interface NerAdapter {
+  recognize(text: string): Promise<readonly NerCandidate[]>;
 }
 
 export interface AuditItem {

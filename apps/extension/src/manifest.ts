@@ -19,6 +19,7 @@ const manifest: ManifestV3Export = {
     "https://www.perplexity.ai/*",
     "http://localhost/*",
   ],
+  optional_host_permissions: ["http://*/*", "https://*/*"],
   background: {
     service_worker: "src/background.ts",
     type: "module",
@@ -41,13 +42,7 @@ const manifest: ManifestV3Export = {
       world: "MAIN",
     },
     {
-      matches: [
-        "https://chatgpt.com/*",
-        "https://claude.ai/*",
-        "https://gemini.google.com/*",
-        "https://www.perplexity.ai/*",
-        "http://localhost/*",
-      ],
+      matches: ["http://*/*", "https://*/*"],
       js: ["src/content.ts"],
       run_at: "document_idle",
     },

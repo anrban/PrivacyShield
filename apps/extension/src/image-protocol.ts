@@ -1,4 +1,5 @@
 import type {
+  ImageBox,
   ImageRedactionPlan,
   ProcessingMode,
   ScanOptions,
@@ -21,6 +22,7 @@ export interface ImageProcessRequest {
   mode: ProcessingMode;
   scanOptions: ScanOptions;
   assets: ImageAssets;
+  manualRegions?: readonly ImageBox[];
 }
 
 export interface ImageProcessResponse {

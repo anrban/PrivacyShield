@@ -13,6 +13,9 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "evaluate": "npm run build --workspace @privacyshield/core && node eval/evaluate.mjs",
+    "audit:build": "node eval/audit-build.mjs",
+    "demo": "node demo/server.mjs",
     "dev:ext": "npm run dev --workspace @privacyshield/extension",
     "dev:pwa": "npm run dev --workspace @privacyshield/pwa",
     "redact:file": "npm run redact:file --workspace @privacyshield/core --"
