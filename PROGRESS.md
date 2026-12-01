@@ -110,6 +110,9 @@
   warn/audit pass-through, XHR masking, and metadata-only persistence. It is
   best-effort page API interception; streams, binary bodies, and page-overridden
   `fetch`/XHR methods are not covered and may bypass inspection.
+- The network scan budget is 2.5 seconds, with a 3-second page-bridge deadline,
+  to tolerate extension-worker cold starts. Errors/timeouts still fail open;
+  verify the page no longer reports a scan failure before sending real data.
 - Native Android share chooser behavior still needs verification on an Android
   device; the PWA share-target POST and in-memory handoff passed a browser smoke
   check.

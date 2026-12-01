@@ -20,7 +20,7 @@ export interface NetworkInspectionResult {
 }
 
 export const MAX_NETWORK_BODY_CHARS = 64 * 1024;
-export const NETWORK_SCAN_TIMEOUT_MS = 250;
+export const NETWORK_SCAN_TIMEOUT_MS = 2_500;
 
 export async function inspectNetworkBody(
   body: string,

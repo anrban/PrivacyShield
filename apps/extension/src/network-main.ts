@@ -1,5 +1,9 @@
 import type { SiteId } from "./settings";
-import { MAX_NETWORK_BODY_CHARS, type NetworkOutcome } from "./network-policy";
+import {
+  MAX_NETWORK_BODY_CHARS,
+  NETWORK_SCAN_TIMEOUT_MS,
+  type NetworkOutcome,
+} from "./network-policy";
 import {
   NETWORK_BRIDGE_CHANNEL,
   type NetworkInspectMessage,
@@ -8,7 +12,7 @@ import {
 } from "./network-protocol";
 import { siteForHost } from "./sites";
 
-const INSPECTION_TIMEOUT_MS = 350;
+const INSPECTION_TIMEOUT_MS = NETWORK_SCAN_TIMEOUT_MS + 500;
 const pageSite = siteForHost(location.hostname)?.id;
 if (pageSite) installNetworkGuard(pageSite);
 
